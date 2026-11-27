@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { hostingProvider, privacyHostingText } from "../lib/hosting";
+import { hostingProvider, privacyHostingText, vercelAnalyticsEnabled } from "../lib/hosting";
 import { supabaseServerUrl } from "../lib/supabase/server";
 
 const root = path.resolve(__dirname, "..");
@@ -55,6 +55,20 @@ describe("Datenschutztext Hosting", () => {
 
   it("Docker-Image (Hetzner) schaltet auf hetzner um", () => {
     expect(read("Dockerfile")).toMatch(/HOSTING_PROVIDER=hetzner/);
+  });
+});
+
+describe("Vercel Web Analytics", () => {
+  it("läuft nur auf Vercel", () => {
+    expect(vercelAnalyticsEnabled("vercel")).toBe(true);
+    expect(vercelAnalyticsEnabled("hetzner")).toBe(false);
+  });
+
+  it("Layout und Datenschutzseite hängen am selben Schalter", () => {
+    expect(read("app/layout.tsx")).toMatch(/vercelAnalyticsEnabled\(\) && <Analytics \/>/);
+    const page = read("app/datenschutz/page.tsx");
+    expect(page).toContain("vercelAnalyticsEnabled()");
+    expect(page).toMatch(/\{analytics && \(\s*<Abschnitt titel="5\. Reichweitenmessung/);
   });
 });
 

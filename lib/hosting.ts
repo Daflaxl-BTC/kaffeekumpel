@@ -24,7 +24,7 @@ export interface PrivacyHostingText {
 }
 
 const VERCEL: PrivacyHostingText = {
-  stand: "15. November 2026",
+  stand: "18. November 2026",
   paragraphs: [
     "Die Website läuft bei der Vercel Inc., 440 N Barranca Ave #4133, Covina, CA 91723, USA. Die " +
       "Serverfunktionen laufen im Rechenzentrum Frankfurt am Main. Beim Aufruf verarbeitet Vercel " +
@@ -65,4 +65,13 @@ const HETZNER: PrivacyHostingText = {
 
 export function privacyHostingText(provider: HostingProvider = hostingProvider()): PrivacyHostingText {
   return provider === "hetzner" ? HETZNER : VERCEL;
+}
+
+/**
+ * Vercel Web Analytics (<Analytics /> in app/layout.tsx) funktioniert nur auf
+ * Vercel. Auf Hetzner wird es weder geladen noch in der Datenschutzerklärung
+ * genannt – sonst stimmte „keine Daten außerhalb der EU“ nicht.
+ */
+export function vercelAnalyticsEnabled(provider: HostingProvider = hostingProvider()): boolean {
+  return provider === "vercel";
 }
