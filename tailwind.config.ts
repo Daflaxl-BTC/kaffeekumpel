@@ -21,6 +21,17 @@ const config: Config = {
           800: "#3A2618",
           900: "#2E1D10",
         },
+        // Relaunch 1.0: semantische Markenfarben (Holz, Beige, Espresso)
+        crema: "#F7F1E8",
+        hafer: "#EFE5D6",
+        papier: "#FFFCF7",
+        holz: { 200: "#E3CDAF", 400: "#C9A27A", 600: "#A67C52" },
+        nuss: "#8B5A2B",
+        roest: "#5B3A1E",
+        espresso: "#2A1A0F",
+        kupfer: "#B5622D",
+        salbei: "#6E8B6A",
+        kirsche: "#A8452F",
         leaf: {
           light: "#5A8A54",
           DEFAULT: "#3D6B3A",
@@ -28,7 +39,8 @@ const config: Config = {
         },
       },
       fontFamily: {
-        sans: ["system-ui", "-apple-system", "Segoe UI", "sans-serif"],
+        sans: ["var(--font-text)", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
+        display: ["var(--font-display)", "Georgia", "serif"],
       },
       keyframes: {
         "tap-pulse": {
