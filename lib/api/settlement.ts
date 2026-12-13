@@ -175,6 +175,16 @@ export async function finalizeSettlementCore(session: SessionPayload): Promise<{
   }));
 
   const { transfers } = computeSettlement(eventList, group.coffee_price_cents, memberIds);
+  if (transfers.length === 0) {
+    // Ohne Überweisung würde der Abschluss nur alle Stände auf null setzen. Hat niemand
+    // einen Einkauf eingetragen, gäbe es keine Person, an die gezahlt wird, und die
+    // offenen Kaffees wären stillschweigend gestrichen.
+    throw new ApiError(
+      409,
+      "nothing_to_settle",
+      "Es gibt nichts abzurechnen. Tragt zuerst die Einkäufe ein, damit klar ist, an wen gezahlt wird.",
+    );
+  }
 
   const { data: settlement, error: sErr } = await sb
     .from("settlements")
