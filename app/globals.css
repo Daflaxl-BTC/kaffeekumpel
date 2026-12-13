@@ -2,19 +2,319 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Kaffeekumpel 1.0: Grundstil.
+ * Flächen: crema (Seite), hafer (zweite Ordnung), papier (Karten), espresso (dunkel).
+ * Texturen entstehen ausschließlich aus CSS und eingebettetem SVG-Rauschen,
+ * es werden keine Bilddateien geladen.
+ */
+
 :root {
   color-scheme: light;
+  --font-display: "Fraunces Variable", "Fraunces", Georgia, "Times New Roman", serif;
+  --font-text: "Instrument Sans Variable", "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Feines Papierkorn (bräunliches Rauschen, sehr geringe Deckkraft). */
+  --kk-paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .23 0 0 0 0 .12 0 0 0 .11 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* Holzmaserung: in Faserrichtung gestrecktes Rauschen. */
+  --kk-wood-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='240'%3E%3Cfilter id='w' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006 .19' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .23 0 0 0 0 .12 0 0 0 .62 -.12'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23w)'/%3E%3C/svg%3E");
 }
 
-html, body {
-  @apply bg-kaffee-50 text-kaffee-900;
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+
+html,
+body {
+  @apply bg-crema text-espresso;
 }
 
 body {
-  font-feature-settings: "cv11", "ss01";
+  font-family: var(--font-text);
+  font-feature-settings: "kern", "liga", "calt";
+  background-image: var(--kk-paper-grain);
+  text-rendering: optimizeLegibility;
 }
 
-/* Bessere Tap-Highlights für Mobile */
-button {
-  -webkit-tap-highlight-color: rgba(139, 90, 43, 0.15);
+::selection {
+  background: #e3cdaf;
+  color: #2a1a0f;
+}
+
+/* Tastaturfokus: deutlich, warm, überall gleich. */
+:focus-visible {
+  outline: 3px solid #b5622d;
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+.kk-on-dark :focus-visible,
+.kk-on-dark:focus-visible {
+  outline-color: #e3cdaf;
+}
+
+button,
+a,
+[role="button"] {
+  -webkit-tap-highlight-color: rgba(139, 90, 43, 0.14);
+}
+
+@layer utilities {
+  /* Fraunces immer mit weicher Achse, passend zur Wortmarke (Fraunces Soft). */
+  .font-display {
+    font-variation-settings: "SOFT" 100, "WONK" 0;
+    font-optical-sizing: auto;
+  }
+  .kk-tabular {
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .text-balance {
+    text-wrap: balance;
+  }
+  .text-pretty {
+    text-wrap: pretty;
+  }
+}
+
+@layer components {
+  /* Überschriften-Stufen (fließend zwischen Handy und Bildschirm). */
+  .kk-h1 {
+    @apply font-display font-semibold text-espresso;
+    font-size: clamp(2.4rem, 1.3rem + 4.2vw, 4rem);
+    line-height: 1.02;
+    letter-spacing: -0.022em;
+    text-wrap: balance;
+  }
+  .kk-h2 {
+    @apply font-display font-semibold;
+    font-size: clamp(1.9rem, 1.2rem + 2.6vw, 3.1rem);
+    line-height: 1.08;
+    letter-spacing: -0.018em;
+    text-wrap: balance;
+  }
+  .kk-h3 {
+    @apply font-display font-semibold;
+    font-size: clamp(1.3rem, 1.1rem + 0.7vw, 1.6rem);
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+  }
+  .kk-lead {
+    font-size: clamp(1.075rem, 1rem + 0.4vw, 1.3rem);
+    line-height: 1.55;
+    text-wrap: pretty;
+  }
+
+  /* Holzfläche: Verlauf in Eiche plus Maserung. */
+  .kk-wood {
+    background-color: #c9a27a;
+    background-image: var(--kk-wood-grain),
+      linear-gradient(178deg, #d8b78f 0%, #c9a27a 46%, #b78d62 100%);
+    background-size: 480px 240px, 100% 100%;
+  }
+  .kk-wood-dark {
+    background-color: #a67c52;
+    background-image: var(--kk-wood-grain),
+      linear-gradient(178deg, #b0875c 0%, #a67c52 50%, #8f673f 100%);
+    background-size: 480px 240px, 100% 100%;
+  }
+  /* Dunkle Fläche mit leichtem Korn, damit sie nicht flach wirkt. */
+  .kk-espresso {
+    background-color: #2a1a0f;
+    background-image: var(--kk-paper-grain),
+      radial-gradient(120% 90% at 18% 0%, #3b2616 0%, #2a1a0f 62%);
+    color: #f7f1e8;
+  }
+
+  /* Textlinks im Fließtext. */
+  .kk-link {
+    @apply font-medium text-nuss underline decoration-holz-400 decoration-2 underline-offset-4 transition-colors hover:text-espresso hover:decoration-nuss;
+  }
+  .kk-on-dark .kk-link {
+    @apply text-holz-200 decoration-holz-600 hover:text-papier hover:decoration-holz-200;
+  }
+
+  /* Kassenzettel: gezackte Unterkante ohne Bilddatei. */
+  .kk-receipt {
+    --zz: 10px;
+    -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(2 * var(--zz)) 51% repeat-x,
+      linear-gradient(#000 0 0) top / 100% calc(100% - var(--zz) + 1px) no-repeat;
+    mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(2 * var(--zz)) 51% repeat-x,
+      linear-gradient(#000 0 0) top / 100% calc(100% - var(--zz) + 1px) no-repeat;
+  }
+}
+
+/* ---------------------------------------------------------------
+ * Dampf (components/brand/steam.tsx)
+ * Jede Schwade: weiche Linie, die sich nach oben zeichnet, leicht
+ * zur Seite driftet, breiter wird und ausblendet.
+ * ------------------------------------------------------------- */
+.kk-steam {
+  pointer-events: none;
+  overflow: visible;
+}
+.kk-steam-wisp {
+  opacity: 0;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  will-change: transform, opacity, stroke-dashoffset;
+}
+.kk-steam[data-run="burst"] .kk-steam-wisp {
+  animation: kk-steam-rise var(--kk-steam-dur, 1400ms) cubic-bezier(0.22, 0.61, 0.36, 1) var(--kk-steam-delay, 0ms) 1 both;
+}
+.kk-steam[data-run="loop"] .kk-steam-wisp {
+  animation: kk-steam-rise calc(var(--kk-steam-dur, 1400ms) * 1.35) cubic-bezier(0.22, 0.61, 0.36, 1) var(--kk-steam-delay, 0ms) infinite both;
+}
+@keyframes kk-steam-rise {
+  0% {
+    opacity: 0;
+    stroke-dashoffset: 1;
+    transform: translate3d(0, 10%, 0) scaleX(0.82);
+  }
+  22% {
+    opacity: var(--kk-steam-peak, 0.85);
+  }
+  58% {
+    stroke-dashoffset: 0;
+    opacity: calc(var(--kk-steam-peak, 0.85) * 0.7);
+  }
+  100% {
+    opacity: 0;
+    stroke-dashoffset: -0.45;
+    transform: translate3d(var(--kk-steam-drift, 4%), -26%, 0) scaleX(1.28);
+  }
+}
+@keyframes kk-steam-fade {
+  0% {
+    opacity: 0;
+  }
+  35% {
+    opacity: calc(var(--kk-steam-peak, 0.85) * 0.75);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Kaffee-Knopf: Schrift wächst mit dem Durchmesser (Container-Einheiten). */
+.kk-cup {
+  container-type: inline-size;
+}
+.kk-cup-label {
+  font-size: 1.5rem;
+  font-size: clamp(0.8125rem, 14.6cqi, 2rem);
+}
+.kk-cup-price {
+  margin-top: 0.35rem;
+  font-size: 0.8125rem;
+  font-size: clamp(0.625rem, 7.4cqi, 1rem);
+  margin-top: 4cqi;
+}
+
+/* Kaffee-Knopf: Crema-Ring, der nach dem Tipp nach außen läuft. */
+@keyframes kk-ring {
+  0% {
+    opacity: 0.55;
+    transform: scale(0.72);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.02);
+  }
+}
+.kk-ring-run {
+  animation: kk-ring 620ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+/* Sheet: fährt von unten ein (components/ui/sheet.tsx). */
+.kk-sheet[open] {
+  animation: kk-sheet-in 260ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+.kk-sheet::backdrop {
+  animation: kk-fade-in 200ms ease-out both;
+}
+@keyframes kk-sheet-in {
+  0% {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes kk-fade-in {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+/* Sanftes Pulsieren für "gerade live". */
+@keyframes kk-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+.kk-breathe {
+  animation: kk-breathe 2.4s ease-out infinite;
+}
+
+@keyframes kk-dot {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  40% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+@keyframes kk-pop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.kk-pop {
+  animation: kk-pop 320ms cubic-bezier(0.2, 0.8, 0.3, 1.2) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *:not(.kk-steam-wisp),
+  *:not(.kk-steam-wisp)::before,
+  *:not(.kk-steam-wisp)::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  /* Dampf: nur kurz aufblenden, keine Bewegung. */
+  .kk-steam[data-run] .kk-steam-wisp {
+    animation: kk-steam-fade 700ms ease-out 0ms 1 both !important;
+    stroke-dashoffset: 0;
+    transform: none;
+  }
 }

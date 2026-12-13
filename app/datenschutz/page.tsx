@@ -1,21 +1,29 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { privacyHostingText, vercelAnalyticsEnabled } from "@/lib/hosting";
+import { SiteHeader } from "@/components/marketing/site-header";
+import { SiteFooter } from "@/components/marketing/site-footer";
 
-export const metadata = {
-  title: "Datenschutz — Kaffeekumpel",
+export const metadata: Metadata = {
+  title: "Datenschutz",
   description: "Datenschutzerklärung nach Art. 13 DSGVO.",
+  alternates: { canonical: "/datenschutz" },
 };
 
 /**
  * Datenschutzerklärung. Beschreibt die Datenflüsse, wie sie im Code stehen
  * (Stand 18.11.2026). Jede Änderung an Datenflüssen (neuer Dienst, neue
  * Felder, Magic Link, E-Mail-Versand) muss hier nachgezogen werden.
+ *
+ * Relaunch 1.0 (13.12.2026): Abschnitt "Empfehlungen und Werbelinks" ergänzt.
+ * Er beschreibt lib/affiliate.ts und die Weiterleitung /r/<linkId>; ändert sich
+ * dort etwas (Cookie, gespeicherte Felder, weitere Partner), hier nachziehen.
  */
 
 function Abschnitt({ titel, children }: { titel: string; children: React.ReactNode }) {
   return (
     <div>
-      <h2 className="text-lg font-semibold mb-2">{titel}</h2>
+      <h2 className="font-display text-xl font-semibold mb-2 text-espresso">{titel}</h2>
       <div className="space-y-2">{children}</div>
     </div>
   );
@@ -29,12 +37,13 @@ export default function DatenschutzPage() {
   const analytics = vercelAnalyticsEnabled();
   const nr = (base: number) => (analytics ? base : base - 1);
   return (
-    <main className="min-h-screen px-6 py-12 max-w-2xl mx-auto text-kaffee-900">
-      <Link href="/" className="text-sm text-kaffee-700 hover:underline inline-block mb-4">
-        ← zurück
-      </Link>
-      <h1 className="text-3xl font-bold mb-2">Datenschutzerklärung</h1>
-      <p className="text-sm text-kaffee-800 mb-8">Stand: {hosting.stand}</p>
+    <>
+    <SiteHeader current="recht" />
+    <main className="px-5 pt-10 sm:px-8 sm:pt-16 max-w-2xl mx-auto text-espresso [&_a]:underline-offset-4 [&_code]:rounded [&_code]:bg-hafer [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-[0.9em]">
+      <h1 className="kk-h2 mb-2">Datenschutzerklärung</h1>
+      <p className="text-sm text-roest mb-8">
+        Stand: {hosting.stand}. Abschnitt {nr(10)} zu Empfehlungen und Werbelinks ergänzt am 13. Dezember 2026.
+      </p>
 
       <section className="space-y-8 leading-relaxed">
         <Abschnitt titel="1. Verantwortlicher">
@@ -166,7 +175,32 @@ export default function DatenschutzPage() {
             .
           </p>
         </Abschnitt>
+
+        <Abschnitt titel={`${nr(10)}. Empfehlungen und Werbelinks`}>
+          <p>
+            Auf der Seite <Link className="underline underline-offset-4" href="/empfehlungen">Empfehlungen</Link> und in eurer
+            Kasse können Links zu Händlern stehen, etwa zu roastmarket oder Amazon. Links, an denen wir verdienen, sind als
+            „Werbelink“ gekennzeichnet. Sie führen zunächst über eine Adresse von Kaffeekumpel (<code>/r/…</code>), die euch
+            sofort zum Händler weiterleitet. Dabei zählen wir nur, welcher Link wann angeklickt wurde. Wir setzen dafür kein
+            Cookie und speichern weder eure IP-Adresse noch eine Kennung von euch oder eurer Kasse; die Zählung hat keinen
+            Personenbezug. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO; unser berechtigtes Interesse ist, den kostenlosen
+            Dienst zu finanzieren.
+          </p>
+          <p>
+            Für roastmarket arbeiten wir mit dem Partnernetzwerk der AWIN AG, Berlin, zusammen, für Amazon mit dem
+            Partnerprogramm von Amazon (Amazon Europe Core S.à r.l., Luxemburg). Erst wenn ihr einen solchen Link öffnet,
+            verarbeiten das Partnernetzwerk und der Händler eure Daten in eigener Verantwortung nach ihren eigenen
+            Datenschutzerklärungen. Sie können dabei Cookies setzen, um einen Kauf dem Link zuzuordnen. Wir erfahren nur, dass
+            über einen unserer Links gekauft wurde, nicht von wem.
+          </p>
+          <p>
+            Dankeschöns, Freitassen oder andere Vorteile in der Kasse hängen nie davon ab, ob jemand einen Werbelink anklickt
+            oder dort etwas kauft. Als Amazon-Partner verdiene ich an qualifizierten Verkäufen.
+          </p>
+        </Abschnitt>
       </section>
     </main>
+    <SiteFooter />
+    </>
   );
 }
