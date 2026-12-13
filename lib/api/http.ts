@@ -15,6 +15,8 @@ export class ApiError extends Error {
     public status: number,
     public code: string,
     message?: string,
+    /** Zusätzliche, additive Felder der Fehlerantwort (z. B. retry_after_seconds). */
+    public details?: Record<string, string | number | boolean | null>,
   ) {
     super(message ?? code);
   }
@@ -72,9 +74,19 @@ export function jsonOk(data: unknown, status = 200): NextResponse {
 
 export function jsonError(err: unknown): NextResponse {
   if (err instanceof ApiError) {
+    const headers: Record<string, string> = {};
+    const retry = err.details?.retry_after_seconds;
+    if (typeof retry === "number") headers["Retry-After"] = String(retry);
     return NextResponse.json(
-      { error: err.code, message: err.message },
-      { status: err.status },
+      { error: err.code, message: err.message, ...(err.details ?? {}) },
+      { status: err.status, headers },
+    );
+  }
+  if (err instanceof SyntaxError) {
+    // req.json() bei leerem oder kaputtem Body
+    return NextResponse.json(
+      { error: "invalid_json", message: "Der Anfragekörper ist kein gültiges JSON." },
+      { status: 400 },
     );
   }
   if (err instanceof Error && err.name === "ZodError") {

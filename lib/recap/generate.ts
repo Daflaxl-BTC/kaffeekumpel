@@ -4,7 +4,8 @@
  *   - 1× Fun-Fact (gruppenweit)
  *   - n× persönlicher Kommentar (einer pro Mitglied, parallel)
  *
- * Modell: claude-haiku-4-5 (schnell, günstig, ausreichend kreativ).
+ * Modell: Umgebungsvariable ANTHROPIC_MODEL, Standard claude-haiku-5-5
+ * (siehe lib/ai/model.ts; schnell, günstig, ausreichend kreativ).
  * Prompt-Caching: System-Prompts werden mit `cache_control: ephemeral`
  * markiert. Bei vielen Mitgliedern greift der Cache sofort → kostet fast nix.
  *
@@ -16,7 +17,8 @@
  * zurück statt den ganzen Recap zu kippen. Das PDF soll IMMER generierbar sein.
  */
 
-import Anthropic from "@anthropic-ai/sdk";
+import type Anthropic from "@anthropic-ai/sdk";
+import { aiClient, aiModel } from "@/lib/ai/model";
 import type { RecapInput, RecapMember } from "./types";
 import {
   FUN_FACT_SYSTEM_PROMPT,
@@ -27,15 +29,17 @@ import {
   insertMemberName,
 } from "./prompts";
 
-const MODEL = "claude-haiku-4-5";
 const MAX_TOKENS_TITLE = 40;
 const MAX_TOKENS_FUNFACT = 80;
 const MAX_TOKENS_MEMBER = 120;
 
+/**
+ * Gemeinsamer Client mit 10 s Zeitlimit und ohne Wiederholungen: Hängt die
+ * API, greift je Aufruf der Textbaustein, statt die ganze Route ins
+ * 60-Sekunden-Limit laufen zu lassen.
+ */
 function getClient(): Anthropic | null {
-  const key = process.env.ANTHROPIC_API_KEY;
-  if (!key) return null;
-  return new Anthropic({ apiKey: key });
+  return aiClient();
 }
 
 /**
@@ -64,7 +68,7 @@ interface CallArgs {
 
 async function callClaude({ client, system, user, maxTokens }: CallArgs): Promise<string> {
   const response = await client.messages.create({
-    model: MODEL,
+    model: aiModel(),
     max_tokens: maxTokens,
     system: [
       {

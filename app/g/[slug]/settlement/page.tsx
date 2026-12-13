@@ -4,6 +4,7 @@ import { supabaseService } from "@/lib/supabase/server";
 import { readSessionCookie } from "@/lib/auth/session";
 import { computeSettlement } from "@/lib/settlement/calculate";
 import { buildPaypalMeLink } from "@/lib/settlement/paypal";
+import { loadEventsAfter } from "@/lib/api/events-load";
 import { formatEuro } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -40,23 +41,20 @@ export default async function SettlementPage({
     ? new Date(lastSettlement.covered_to)
     : new Date(group.created_at);
 
-  const [{ data: members }, { data: events }] = await Promise.all([
+  const [{ data: members }, loaded] = await Promise.all([
     sb.from("members").select("*").eq("group_id", group.id).eq("active", true),
-    sb
-      .from("events")
-      .select("*")
-      .eq("group_id", group.id)
-      .gt("created_at", coveredFrom.toISOString()),
+    loadEventsAfter(sb, group.id, coveredFrom.toISOString()),
   ]);
 
   const memberList = members ?? [];
-  const eventList = events ?? [];
+  const eventList = loaded.events;
 
   const { balances, transfers } = computeSettlement(
     eventList.map((e) => ({
       member_id: e.member_id,
       type: e.type,
       cost_cents: e.cost_cents,
+      reward_cents: e.reward_cents,
     })),
     group.coffee_price_cents,
     memberList.map((m) => m.id),
@@ -128,7 +126,7 @@ export default async function SettlementPage({
         {transfers.length === 0 ? (
           <Card>
             <p className="text-sm text-kaffee-700">
-              Alles ausgeglichen. Nichts zu überweisen 👌
+              Alles ausgeglichen. Nichts zu überweisen.
             </p>
           </Card>
         ) : (

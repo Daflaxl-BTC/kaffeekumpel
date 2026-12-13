@@ -57,7 +57,7 @@ export function PurchaseForm({ slug, products, currency }: Props) {
           disabled={customProduct.length > 0}
           className="w-full min-w-0 rounded-xl border border-kaffee-100 bg-white px-3 py-2 text-sm disabled:opacity-50"
         >
-          {products.length === 0 && <option value="">— noch keins —</option>}
+          {products.length === 0 && <option value="">noch keins</option>}
           {products.map((p) => (
             <option key={p.id} value={p.name}>
               {p.name}

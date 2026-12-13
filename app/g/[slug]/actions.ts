@@ -1,10 +1,18 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { z } from "zod";
 import { readSessionCookie, setSessionCookie } from "@/lib/auth/session";
 import { createEvent } from "@/lib/api/events";
 import { joinGroupCore, JoinSchema } from "@/lib/api/groups";
+import { ApiError } from "@/lib/api/http";
+import { claimTaskCore, completeTaskCore, releaseTaskCore } from "@/lib/api/tasks";
+import { callRoundCore } from "@/lib/api/round";
+import { updateSettingsCore, type SettingsInput } from "@/lib/api/settings";
+import { claimTagCore } from "@/lib/api/tags";
+import { parseTagCode } from "@/lib/tags";
+import { PENDING_TAG_COOKIE } from "@/lib/tag-setup";
 
 const TapSchema = z.object({
   slug: z.string().min(6).max(6),
@@ -56,4 +64,124 @@ export async function joinGroup(formData: FormData) {
 
   const session = await joinGroupCore(input);
   await setSessionCookie(session);
+}
+
+// ---------------------------------------------------------------------------
+// Relaunch 1.0: Putzbörse, Kaffeerunde, Einstellungen, Schild verbinden
+//
+// Diese Actions werfen nicht, sondern geben ein Ergebnis zurück: Next.js
+// ersetzt in Produktion die Meldung geworfener Fehler durch einen
+// Platzhalter, und wir wollen verständliche deutsche Hinweise zeigen.
+// ---------------------------------------------------------------------------
+
+export type ActionResult<T extends object = object> =
+  | ({ ok: true } & T)
+  | { ok: false; code: string; message: string };
+
+function fail(err: unknown): { ok: false; code: string; message: string } {
+  if (err instanceof ApiError) return { ok: false, code: err.code, message: err.message };
+  if (err instanceof z.ZodError) return { ok: false, code: "invalid_input", message: "Die Eingabe ist ungültig." };
+  console.error("[actions]", err instanceof Error ? err.message : err);
+  return { ok: false, code: "server_error", message: "Das hat gerade nicht geklappt. Bitte versuch es noch einmal." };
+}
+
+const SlugSchema = z.string().min(6).max(6);
+const TaskActionSchema = z.object({ slug: SlugSchema, taskId: z.string().uuid() });
+
+async function sessionFor(slug: string) {
+  const session = await readSessionCookie(slug);
+  if (!session) throw new ApiError(401, "unauthenticated", "Bitte tritt der Kasse erst bei.");
+  return session;
+}
+
+export async function claimTaskAction(input: { slug: string; taskId: string }): Promise<ActionResult> {
+  try {
+    const { slug, taskId } = TaskActionSchema.parse(input);
+    await claimTaskCore(await sessionFor(slug), taskId);
+    revalidatePath(`/g/${slug}`);
+    return { ok: true };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function releaseTaskAction(input: { slug: string; taskId: string }): Promise<ActionResult> {
+  try {
+    const { slug, taskId } = TaskActionSchema.parse(input);
+    await releaseTaskCore(await sessionFor(slug), taskId);
+    revalidatePath(`/g/${slug}`);
+    return { ok: true };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function completeTaskAction(input: {
+  slug: string;
+  taskId: string;
+  donate: boolean;
+}): Promise<ActionResult<{ reward_cups: number; reward_cents: number; donated_cups: number }>> {
+  try {
+    const { slug, taskId } = TaskActionSchema.parse(input);
+    const result = await completeTaskCore(await sessionFor(slug), taskId, { donate: input.donate === true });
+    revalidatePath(`/g/${slug}`);
+    return {
+      ok: true,
+      reward_cups: result.reward_cups,
+      reward_cents: result.reward_cents,
+      donated_cups: result.donated_cups,
+    };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function callRoundAction(input: { slug: string }): Promise<ActionResult> {
+  try {
+    const slug = SlugSchema.parse(input.slug);
+    await callRoundCore(await sessionFor(slug));
+    revalidatePath(`/g/${slug}`);
+    return { ok: true };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function saveSettingsAction(input: { slug: string; settings: SettingsInput }): Promise<ActionResult> {
+  try {
+    const slug = SlugSchema.parse(input.slug);
+    await updateSettingsCore(await sessionFor(slug), input.settings);
+    revalidatePath(`/g/${slug}`);
+    revalidatePath(`/g/${slug}/settings`);
+    revalidatePath(`/g/${slug}/vorrat`);
+    return { ok: true };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/** Verbindet das Schild, das über /n/<code> vorgemerkt wurde, mit dieser Kasse. */
+export async function connectPendingTagAction(input: { slug: string }): Promise<ActionResult> {
+  try {
+    const slug = SlugSchema.parse(input.slug);
+    const session = await sessionFor(slug);
+    const cookieStore = await cookies();
+    const code = parseTagCode(cookieStore.get(PENDING_TAG_COOKIE)?.value ?? "");
+    if (!code) return { ok: false, code: "tag_not_found", message: "Es ist kein Schild vorgemerkt." };
+    await claimTagCore(session, code);
+    cookieStore.delete(PENDING_TAG_COOKIE);
+    revalidatePath(`/g/${slug}`);
+    return { ok: true };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function dismissPendingTagAction(): Promise<ActionResult> {
+  try {
+    (await cookies()).delete(PENDING_TAG_COOKIE);
+    return { ok: true };
+  } catch (err) {
+    return fail(err);
+  }
 }

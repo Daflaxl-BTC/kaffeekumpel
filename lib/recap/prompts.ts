@@ -7,7 +7,7 @@
  *  3. PERSONAL_COMMENT_SYSTEM_PROMPT – persönlicher Kommentar pro Mitglied,
  *     Tonlage richtet sich nach dem (deterministisch bestimmten) Archetyp.
  *
- * Modell-Empfehlung: claude-haiku-4-5 (schnell, günstig, ausreichend kreativ).
+ * Modell: über ANTHROPIC_MODEL, Standard claude-haiku-5-5 (lib/ai/model.ts).
  * Prompt-Caching: System-Prompts sind stabil → markieren mit
  * `cache_control: { type: "ephemeral" }`. Bei Monatsläufen mit vielen
  * Mitgliedern rechnet sich der Cache sofort.

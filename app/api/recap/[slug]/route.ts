@@ -4,8 +4,14 @@
  *   ?period   – "month" | "year"        (default: month)
  *   ?ref      – für month: "YYYY-MM"; für year: "YYYY"
  *               fehlt → letzter abgeschlossener Monat / Vorjahr
- *   ?preview  – "html" liefert das HTML direkt (Debug-Hilfe),
- *               sonst PDF als application/pdf mit Download-Header.
+ *   ?format   – "html": druckbare Seite für den Browser (Drucken oder als PDF
+ *               sichern). Das nutzt die Website, weil Chromium auf Vercel
+ *               nicht verlässlich startet.
+ *               "pdf" oder fehlend: PDF über Chromium auf dem Server (wie
+ *               bisher; läuft im Hetzner-Image, auf Vercel nicht verlässlich).
+ *               Scheitert Chromium, antwortet die Route mit 503 und dem Hinweis
+ *               auf ?format=html.
+ *   ?preview  – "html" liefert das rohe HTML ohne Druckleiste (Debug-Hilfe).
  *
  * Auth: Bearer-Token (App) oder Session-Cookie (Web) für den Slug muss
  * vorhanden sein – der Recap enthält Beträge und Namen, also nicht öffentlich.
@@ -20,6 +26,7 @@ import { buildRecapInput } from "@/lib/recap/aggregate";
 import { enrichRecapWithClaude } from "@/lib/recap/generate";
 import { renderRecapHtml } from "@/lib/recap/template";
 import { renderHtmlToPdf } from "@/lib/recap/pdf";
+import { toPrintView } from "@/lib/recap/print-view";
 import type { RecapPeriod } from "@/lib/recap/types";
 
 export const runtime = "nodejs";
@@ -58,6 +65,7 @@ export async function GET(
   const periodParam = url.searchParams.get("period") === "year" ? "year" : "month";
   const refParam = url.searchParams.get("ref") ?? defaultRefForPeriod(periodParam);
   const preview = url.searchParams.get("preview");
+  const format = url.searchParams.get("format");
   // Recap-PDFs werden geteilt, gespeichert und gedruckt – der eingebettete
   // QR-Code und die Footer-URL müssen unabhängig vom Deploy-Host immer auf
   // die Produktions-Domain zeigen, sonst friert ein Vercel-Preview-Host
@@ -84,9 +92,13 @@ export async function GET(
 
   const html = renderRecapHtml(recap);
 
-  if (preview === "html") {
-    return new NextResponse(html, {
-      headers: { "Content-Type": "text/html; charset=utf-8" },
+  if (format === "html" || preview === "html") {
+    return new NextResponse(format === "html" ? toPrintView(html) : html, {
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "private, no-store",
+        "X-Robots-Tag": "noindex, nofollow",
+      },
     });
   }
 
@@ -96,9 +108,8 @@ export async function GET(
   } catch (err) {
     console.error("[recap] PDF rendering failed", err);
     return new NextResponse(
-      "PDF-Rendering fehlgeschlagen: " +
-        (err instanceof Error ? err.message : "unbekannter Fehler"),
-      { status: 500 },
+      "Das PDF konnte auf dem Server nicht erzeugt werden. Die druckbare Ansicht funktioniert weiterhin: ?format=html",
+      { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } },
     );
   }
 
