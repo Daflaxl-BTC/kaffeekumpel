@@ -33,7 +33,8 @@ Stil:
   Verhältnis Kaffees zu Mitgliedern, etc.). Reine Phantasie ist verboten.
 - Kein Emoji, keine Anführungszeichen im Output, kein Punkt am Ende.
 - Maximal 60 Zeichen.
-- KEINE Namen von Personen – anonyme Zuspitzung über die Gruppe.
+- KEINE Namen von Personen, nur eine anonyme Zuspitzung über die Gruppe.
+- Keine Gedankenstriche. Nutze Punkt, Komma oder Doppelpunkt.
 
 Input: JSON mit group, period, stats, daily.
 "period.short_label_de" gibt dir das Kurzlabel (z.B. "März" oder "2025").
@@ -57,12 +58,12 @@ Regeln:
 - KEINE Namen von Personen.
 - Keine Superlative ohne Grundlage ("Rekord!", "episch") – bleib nüchtern.
 - Maximal 140 Zeichen.
-- Kein Emoji, keine Anführungszeichen im Output.
+- Kein Emoji, keine Anführungszeichen, keine Gedankenstriche im Output.
 
 Beispiel-Ton (NICHT copy-pasten, nur Stil):
 - "Am 14. März wart ihr statistisch betrachtet überdurchschnittlich wach."
 - "Zwischen dem 20. und 22. hat die Maschine mehr gearbeitet als jede:r von euch."
-- "Milch-Einkäufe übersteigen die Bohnen-Einkäufe – entweder Latte-Monat oder jemand hat Plant-based entdeckt."
+- "Milch-Einkäufe übersteigen die Bohnen-Einkäufe. Entweder Latte-Monat oder jemand hat Hafermilch entdeckt."
 
 Gib nur den einen Satz aus. Nichts davor, nichts danach.`;
 
@@ -188,7 +189,7 @@ export function buildMemberUserMessage(
  */
 export const TITLE_EXAMPLES: readonly string[] = [
   "März: Der Monat der späten Schichten",
-  "April: Sieben Tage ohne Kaffee – und dann kam Dienstag",
+  "April: Sieben Tage ohne Kaffee, dann kam Dienstag",
   "Mai: Als die Milch knapp wurde",
   "Juni: Ein Monat, in dem die Maschine nie abgekühlt ist",
   "Juli: Mehr Espresso als Meetings",

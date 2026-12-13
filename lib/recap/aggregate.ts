@@ -317,8 +317,8 @@ export async function buildRecapInput(opts: BuildRecapOpts): Promise<RecapInput>
           })
         : null;
     return {
-      from_name: memberNameById.get(t.from_member_id) ?? "?",
-      to_name: memberNameById.get(t.to_member_id) ?? "?",
+      from_name: memberNameById.get(t.from_member_id) ?? "Ehemaliges Mitglied",
+      to_name: memberNameById.get(t.to_member_id) ?? "Ehemaliges Mitglied",
       amount_cents: t.amount_cents,
       paypal_url,
     };

@@ -7,6 +7,7 @@ import { z } from "zod";
 import { supabaseService } from "@/lib/supabase/server";
 import type { SessionPayload } from "@/lib/auth/session";
 import { ApiError } from "@/lib/api/http";
+import { assertActiveMember } from "@/lib/api/context";
 
 export const EventInputSchema = z.discriminatedUnion("type", [
   z.object({ type: z.enum(["coffee", "cleaning", "refill"]) }),
@@ -20,6 +21,7 @@ export const EventInputSchema = z.discriminatedUnion("type", [
 export type EventInput = z.infer<typeof EventInputSchema>;
 
 export async function createEvent(session: SessionPayload, input: EventInput): Promise<void> {
+  await assertActiveMember(session);
   const sb = supabaseService();
 
   if (input.type !== "purchase") {

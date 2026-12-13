@@ -2,18 +2,17 @@ import type { Metadata, Viewport } from "next";
 import { Toaster } from "sonner";
 import { Analytics } from "@vercel/analytics/next";
 import { vercelAnalyticsEnabled } from "@/lib/hosting";
+import { SITE_URL, siteUrl } from "@/lib/site";
 // Schriften liegen im eigenen Bundle (fontsource), kein Abruf bei Google.
 import "@fontsource-variable/fraunces/full.css";
 import "@fontsource-variable/instrument-sans/wght.css";
 import "./globals.css";
 
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://kaffeekumpel.eu";
-
 function metadataBase(): URL {
   try {
-    return new URL(APP_URL);
+    return new URL(siteUrl());
   } catch {
-    return new URL("https://kaffeekumpel.eu");
+    return new URL(SITE_URL);
   }
 }
 

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { hostingProvider } from "@/lib/hosting";
+import { siteUrl } from "@/lib/site";
 import { buttonClasses } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { SectionHeading } from "@/components/ui/section-heading";
@@ -34,7 +35,7 @@ function tenthCents(value: number): string {
 }
 
 function jsonLd(): string {
-  const base = (process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://kaffeekumpel.eu").replace(/\/$/, "");
+  const base = siteUrl();
   return JSON.stringify({
     "@context": "https://schema.org",
     "@type": "WebApplication",
@@ -285,7 +286,7 @@ export default function LandingPage() {
               </Badge>
               <h2 className="kk-h2 mt-5 text-espresso">Der Aufsteller: Handy dranhalten, fertig.</h2>
               <p className="kk-lead mt-4 max-w-[34rem] text-espresso">
-                Ein kleiner Keil aus massivem Holz mit NFC-Chip, der neben der Maschine steht. Wer sein Handy dranhält, landet direkt in eurer
+                Ein kleiner Aufsteller aus massivem Nussbaum mit NFC-Chip, der neben der Maschine steht. Wer sein Handy dranhält, landet direkt in eurer
                 Kasse. Kein Suchen, kein Abtippen.
               </p>
               <p className="mt-4 max-w-[34rem] leading-relaxed text-espresso">
@@ -296,7 +297,7 @@ export default function LandingPage() {
               </Link>
             </div>
             <div className="mx-auto w-[62%] max-w-[250px] md:w-full md:max-w-[320px]">
-              <WoodStand title="Zeichnung des Aufstellers: kleiner Keil aus Nussbaumholz mit dem Kaffeekumpel-Logo auf der schrägen Fläche" />
+              <WoodStand title="Entwurf des Aufstellers: runder, schräg angeschnittener Block aus Nussbaumholz mit Messingring und dem Kaffeekumpel-Logo" />
             </div>
           </div>
         </section>

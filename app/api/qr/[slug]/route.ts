@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { SITE_URL } from "@/lib/site";
 import QRCode from "qrcode";
 import { isValidSlug } from "@/lib/slug";
 
@@ -25,7 +26,7 @@ export async function GET(
   // QR-Codes landen auf gravierten Holzschildern – sie sind physisch
   // unveränderlich und müssen deshalb immer auf den kanonischen Host
   // zeigen, unabhängig davon, von welchem Vercel-Deploy sie generiert wurden.
-  const target = `https://kaffeekumpel.eu/g/${slug}`;
+  const target = `${SITE_URL}/g/${slug}`;
 
   if (format === "svg") {
     const svg = await QRCode.toString(target, {

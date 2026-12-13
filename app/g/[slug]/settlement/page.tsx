@@ -42,11 +42,13 @@ export default async function SettlementPage({
     : new Date(group.created_at);
 
   const [{ data: members }, loaded] = await Promise.all([
-    sb.from("members").select("*").eq("group_id", group.id).eq("active", true),
+    sb.from("members").select("*").eq("group_id", group.id),
     loadEventsAfter(sb, group.id, coveredFrom.toISOString()),
   ]);
 
-  const memberList = members ?? [];
+  // Ehemalige Mitglieder erscheinen nur noch, wenn bei ihnen ein Betrag offen ist.
+  const allMembers = members ?? [];
+  const memberList = allMembers.filter((m) => m.active);
   const eventList = loaded.events;
 
   const { balances, transfers } = computeSettlement(
@@ -60,7 +62,7 @@ export default async function SettlementPage({
     memberList.map((m) => m.id),
   );
 
-  const memberById = new Map(memberList.map((m) => [m.id, m]));
+  const memberById = new Map(allMembers.map((m) => [m.id, m]));
   const isAdmin =
     memberList.find((m) => m.id === session.member_id)?.role === "admin";
 
@@ -89,7 +91,7 @@ export default async function SettlementPage({
         <div className="grid gap-2">
           {balances.map((b) => {
             const m = memberById.get(b.member_id);
-            if (!m) return null;
+            if (!m || (!m.active && b.balance_cents === 0)) return null;
             const positive = b.balance_cents > 0;
             const zero = b.balance_cents === 0;
             return (

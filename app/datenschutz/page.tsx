@@ -50,7 +50,7 @@ export default function DatenschutzPage() {
     <main className="px-5 pt-10 sm:px-8 sm:pt-16 max-w-2xl mx-auto text-espresso [&_a]:underline-offset-4 [&_code]:rounded [&_code]:bg-hafer [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-[0.9em]">
       <h1 className="kk-h2 mb-2">Datenschutzerklärung</h1>
       <p className="text-sm text-roest mb-8">
-        Stand: {hosting.stand}. Abschnitte {nr(10)} bis {nr(12)} ergänzt am 13. Dezember 2026.
+        Stand: {hosting.stand}. Abschnitt {nr(8)} sowie Abschnitte {nr(10)} bis {nr(12)} ergänzt am 13. Dezember 2026.
       </p>
 
       <section className="space-y-8 leading-relaxed">
@@ -167,6 +167,12 @@ export default function DatenschutzPage() {
             eine Gruppe oder einzelne Angaben vollständig; schreibt uns dazu an die oben genannte
             Adresse. IP-Adressen nutzen wir sonst nur kurz im Arbeitsspeicher, um zu viele Anfragen in
             kurzer Zeit abzuwehren; gespeichert werden sie dabei nicht.
+          </p>
+          <p>
+            Eure eigenen Angaben könnt ihr jederzeit selbst löschen: Unter „Mein Bereich“ gibt es den
+            Punkt „Kasse verlassen“, in der App wie auf der Website. Dabei löschen wir sofort euren Namen,
+            eure E-Mail-Adresse und euren PayPal-Namen. Eure Buchungen bleiben ohne Namen in der Kasse,
+            damit die Abrechnung der übrigen Mitglieder stimmt (Art. 6 Abs. 1 lit. f DSGVO).
           </p>
         </Abschnitt>
 

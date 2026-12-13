@@ -29,7 +29,7 @@ export default function AufstellerPage() {
     },
     {
       title: "Schräg, damit man ihn sieht",
-      body: "Die Fläche ist um 40 Grad geneigt und zeigt zu dir, wenn du vor der Maschine stehst. Geplant sind geöltes Nussbaumholz und rund 5,6 cm Breite bei 4,8 cm Höhe.",
+      body: "Die Fläche ist schräg angeschnitten und zeigt zu dir, wenn du vor der Maschine stehst. Geplant sind geöltes Nussbaumholz, ein Messingring um die Stelle zum Dranhalten und rund 6 cm Durchmesser bei gut 4 cm Höhe.",
     },
     {
       title: "Gehört fest zu eurer Kasse",
@@ -48,7 +48,7 @@ export default function AufstellerPage() {
             </Badge>
             <h1 className="kk-h1 mt-5 !text-[clamp(2.3rem,1.3rem+4vw,4rem)]">Handy dranhalten, fertig.</h1>
             <p className="kk-lead mt-5 text-roest">
-              Der Aufsteller ist ein kleiner Keil aus massivem Holz, der neben eurer Kaffeemaschine steht. Wer sein Handy an die schräge Fläche
+              Der Aufsteller ist ein kleiner runder Block aus massivem Holz, der neben eurer Kaffeemaschine steht. Wer sein Handy an die schräge Fläche
               hält, landet direkt in eurer Kasse und trägt mit einem Tipp seinen Kaffee ein.
             </p>
             <p className="mt-4 leading-relaxed text-roest">
@@ -65,7 +65,7 @@ export default function AufstellerPage() {
           <div className="kk-wood relative mx-auto flex aspect-[5/4] w-full max-w-[460px] items-end justify-center overflow-hidden rounded-5xl px-6 pb-[7%] pt-8 shadow-warm-lg lg:aspect-square">
             <div className="absolute inset-x-0 top-0 h-[64%] bg-hafer" aria-hidden="true" />
             <div className="relative w-[50%] lg:w-[70%]">
-              <WoodStand title="Zeichnung des Aufstellers: kleiner Keil aus Nussbaumholz, auf der schrägen Fläche das Kaffeekumpel-Logo und der Hinweis Handy hier dranhalten" />
+              <WoodStand title="Entwurf des Aufstellers: runder, schräg angeschnittener Block aus Nussbaumholz mit Messingring und dem Kaffeekumpel-Logo" />
             </div>
           </div>
         </section>

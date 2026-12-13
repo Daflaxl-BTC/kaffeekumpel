@@ -15,7 +15,7 @@ export async function loadGroup(slug: string): Promise<GroupRow> {
   return data as GroupRow;
 }
 
-/** Das Mitglied hinter der Session. Fehlt es (gelöscht), gilt die Session als ungültig. */
+/** Das Mitglied hinter der Session. Fehlt es oder hat es die Kasse verlassen, gilt die Session als ungültig. */
 export async function loadMe(session: SessionPayload): Promise<MemberRow> {
   const sb = supabaseService();
   const { data } = await sb
@@ -23,9 +23,28 @@ export async function loadMe(session: SessionPayload): Promise<MemberRow> {
     .select("*")
     .eq("id", session.member_id)
     .eq("group_id", session.group_id)
+    .eq("active", true)
     .maybeSingle();
-  if (!data) throw new ApiError(401, "unauthenticated", "Mitglied nicht gefunden. Bitte neu beitreten.");
+  if (!data) throw new ApiError(401, "unauthenticated", NOT_A_MEMBER);
   return data as MemberRow;
+}
+
+export const NOT_A_MEMBER = "Du bist kein Mitglied dieser Kasse mehr. Bitte neu beitreten.";
+
+/**
+ * Für Schreibwege, die sonst nur der Session vertrauen: Wer die Kasse verlassen
+ * hat, darf mit einem alten Cookie oder Token nichts mehr buchen.
+ */
+export async function assertActiveMember(session: SessionPayload): Promise<void> {
+  const sb = supabaseService();
+  const { data } = await sb
+    .from("members")
+    .select("id")
+    .eq("id", session.member_id)
+    .eq("group_id", session.group_id)
+    .eq("active", true)
+    .maybeSingle();
+  if (!data) throw new ApiError(401, "unauthenticated", NOT_A_MEMBER);
 }
 
 export interface MemberContext {

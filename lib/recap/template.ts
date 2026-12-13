@@ -179,7 +179,7 @@ function renderMemberCard(
   m: RecapMember,
   currency: RecapInput["group"]["currency"],
 ): string {
-  const comment = m.personal_comment?.trim() || "—";
+  const comment = m.personal_comment?.trim() || "";
   return `
     <div class="member-card">
       <div class="member-head">
@@ -222,7 +222,7 @@ export function renderRecapHtml(input: RecapInput): string {
   const settlementBody =
     transfers.length > 0
       ? transfers.map((t, i) => renderTransferRow(t, i, group.currency)).join("")
-      : `<tr><td colspan="5" class="empty">Alle sind ausgeglichen. ☕</td></tr>`;
+      : `<tr><td colspan="5" class="empty">Alle sind ausgeglichen.</td></tr>`;
 
   const memberCards = members.length
     ? members
@@ -463,7 +463,7 @@ export function renderRecapHtml(input: RecapInput): string {
       <div class="kpi accent">
         <div class="kpi-label">Tassen insgesamt</div>
         <div class="kpi-value">${stats.total_coffees}</div>
-        <div class="kpi-sub">${group.coffee_price_cents > 0 ? `à ${money(group.coffee_price_cents, group.currency)}` : "—"}</div>
+        <div class="kpi-sub">${group.coffee_price_cents > 0 ? `je ${money(group.coffee_price_cents, group.currency)}` : "ohne festen Preis"}</div>
       </div>
       <div class="kpi">
         <div class="kpi-label">Ausgaben gesamt</div>
@@ -477,7 +477,7 @@ export function renderRecapHtml(input: RecapInput): string {
       </div>
       <div class="kpi">
         <div class="kpi-label">Top-Trinker</div>
-        <div class="kpi-value">${top ? esc(top.name) : "—"}</div>
+        <div class="kpi-value">${top ? esc(top.name) : "noch niemand"}</div>
         <div class="kpi-sub">${top ? `${top.coffees} Tassen` : "niemand"}${
           topBuyer
             ? ` · Einkaufs-König: <strong>${esc(topBuyer.name)}</strong> (${money(topBuyer.spend_cents, group.currency)})`
@@ -508,7 +508,6 @@ export function renderRecapHtml(input: RecapInput): string {
     </div>
 
     <div class="fun">
-      <div class="fun-icon">☕</div>
       <div>${esc(fun_fact)}</div>
     </div>
 

@@ -4,6 +4,7 @@
  */
 
 import { supabaseService } from "@/lib/supabase/server";
+import { FORMER_MEMBER } from "@/lib/api/leave";
 import { computeSettlement } from "@/lib/settlement/calculate";
 import { buildPaypalMeLink } from "@/lib/settlement/paypal";
 import type { SessionPayload } from "@/lib/auth/session";
@@ -38,11 +39,13 @@ export async function getSettlementSnapshot(session: SessionPayload): Promise<Se
   const { sb, group, coveredFrom } = await loadGroupAndPeriod(session.slug);
 
   const [{ data: members }, loaded] = await Promise.all([
-    sb.from("members").select("*").eq("group_id", group.id).eq("active", true),
+    sb.from("members").select("*").eq("group_id", group.id),
     loadEventsAfter(sb, group.id, coveredFrom.toISOString()),
   ]);
 
-  const memberList = (members ?? []) as MemberRow[];
+  // Ehemalige Mitglieder zählen nur noch mit, wenn bei ihnen ein Betrag offen ist.
+  const allMembers = (members ?? []) as MemberRow[];
+  const memberList = allMembers.filter((m) => m.active);
   const eventList = loaded.events;
 
   const { balances, transfers } = computeSettlement(
@@ -56,19 +59,22 @@ export async function getSettlementSnapshot(session: SessionPayload): Promise<Se
     memberList.map((m) => m.id),
   );
 
-  const byId = new Map(memberList.map((m) => [m.id, m]));
-  const isAdmin = byId.get(session.member_id)?.role === "admin";
+  const byId = new Map(allMembers.map((m) => [m.id, m]));
+  const activeIds = new Set(memberList.map((m) => m.id));
+  const isAdmin = activeIds.has(session.member_id) && byId.get(session.member_id)?.role === "admin";
 
   return {
     covered_from: coveredFrom.toISOString(),
-    balances: balances.map((b) => ({ ...b, name: byId.get(b.member_id)?.name ?? "?" })),
+    balances: balances
+      .filter((b) => activeIds.has(b.member_id) || b.balance_cents !== 0)
+      .map((b) => ({ ...b, name: byId.get(b.member_id)?.name ?? FORMER_MEMBER })),
     transfers: transfers.map((t) => {
       const to = byId.get(t.to_member_id);
       const paypalReady = to?.paypal_handle;
       return {
         ...t,
-        from_name: byId.get(t.from_member_id)?.name ?? "?",
-        to_name: to?.name ?? "?",
+        from_name: byId.get(t.from_member_id)?.name ?? FORMER_MEMBER,
+        to_name: to?.name ?? FORMER_MEMBER,
         paypal_url: paypalReady
           ? buildPaypalMeLink({ handle: to!.paypal_handle!, amount_cents: t.amount_cents, currency: group.currency })
           : null,
