@@ -96,7 +96,7 @@ export const CoffeeButton = React.forwardRef<HTMLButtonElement, CoffeeButtonProp
         {/* Henkel */}
         <span
           aria-hidden="true"
-          className="absolute left-1/2 top-1/2 block h-[17%] w-[30%] rounded-full bg-papier shadow-warm"
+          className="absolute left-1/2 top-1/2 block h-[17%] w-[30%] rounded-full bg-papier shadow-[0_2px_6px_rgba(91,58,30,0.3),inset_0_-2px_3px_rgba(166,124,82,0.35)]"
           style={{ transform: "translate(-50%, -50%) rotate(34deg) translateX(180%)" }}
         />
         {/* Tassenrand */}

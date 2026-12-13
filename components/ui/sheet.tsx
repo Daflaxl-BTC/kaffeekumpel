@@ -49,8 +49,8 @@ export function Sheet({ open, onClose, title, description, children, footer, cla
         if (e.target === ref.current) onClose();
       }}
       className={cn(
-        "kk-sheet m-0 mt-auto w-full max-w-none rounded-t-4xl bg-papier p-0 text-espresso shadow-warm-lg",
-        "sm:m-auto sm:max-w-lg sm:rounded-4xl",
+        "kk-sheet fixed inset-x-0 bottom-0 top-auto m-0 w-full max-w-none rounded-t-4xl bg-papier p-0 text-espresso shadow-warm-lg",
+        "sm:inset-0 sm:m-auto sm:h-fit sm:max-w-lg sm:rounded-4xl",
         "backdrop:bg-espresso/55",
         className,
       )}

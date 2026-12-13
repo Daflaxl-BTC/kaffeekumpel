@@ -285,7 +285,7 @@ export default function LandingPage() {
               </Badge>
               <h2 className="kk-h2 mt-5 text-espresso">Der Aufsteller: Handy dranhalten, fertig.</h2>
               <p className="kk-lead mt-4 max-w-[34rem] text-espresso">
-                Ein kleines, schräges Stück Holz mit NFC-Chip, das neben der Maschine steht. Wer sein Handy dranhält, landet direkt in eurer
+                Ein kleiner Keil aus massivem Holz mit NFC-Chip, der neben der Maschine steht. Wer sein Handy dranhält, landet direkt in eurer
                 Kasse. Kein Suchen, kein Abtippen.
               </p>
               <p className="mt-4 max-w-[34rem] leading-relaxed text-espresso">
@@ -295,8 +295,8 @@ export default function LandingPage() {
                 Mehr zum Aufsteller
               </Link>
             </div>
-            <div className="mx-auto w-[58%] max-w-[230px] md:w-full md:max-w-[280px]">
-              <WoodStand title="Zeichnung des Aufstellers: schräg stehendes Holzstück mit eingravierter Tasse" />
+            <div className="mx-auto w-[62%] max-w-[250px] md:w-full md:max-w-[320px]">
+              <WoodStand title="Zeichnung des Aufstellers: kleiner Keil aus Nussbaumholz mit dem Kaffeekumpel-Logo auf der schrägen Fläche" />
             </div>
           </div>
         </section>

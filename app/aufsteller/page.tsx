@@ -28,8 +28,8 @@ export default function AufstellerPage() {
       body: "Im Holz sitzt ein NFC-Chip. Handy dranhalten, und eure Kasse öffnet sich. Das funktioniert mit aktuellen iPhones und den meisten Android-Geräten, ohne zusätzliche App.",
     },
     {
-      title: "Steht schräg, damit man es sieht",
-      body: "Die angeschrägte Fläche zeigt zu dir, wenn du vor der Maschine stehst. So klein, dass es neben jede Abtropfschale passt.",
+      title: "Schräg, damit man ihn sieht",
+      body: "Die Fläche ist um 40 Grad geneigt und zeigt zu dir, wenn du vor der Maschine stehst. Geplant sind geöltes Nussbaumholz und rund 5,6 cm Breite bei 4,8 cm Höhe.",
     },
     {
       title: "Gehört fest zu eurer Kasse",
@@ -48,8 +48,8 @@ export default function AufstellerPage() {
             </Badge>
             <h1 className="kk-h1 mt-5 !text-[clamp(2.3rem,1.3rem+4vw,4rem)]">Handy dranhalten, fertig.</h1>
             <p className="kk-lead mt-5 text-roest">
-              Der Aufsteller ist ein kleines, schräges Stück Holz, das neben eurer Kaffeemaschine steht. Wer sein Handy dranhält, landet direkt
-              in eurer Kasse und trägt mit einem Tipp seinen Kaffee ein.
+              Der Aufsteller ist ein kleiner Keil aus massivem Holz, der neben eurer Kaffeemaschine steht. Wer sein Handy an die schräge Fläche
+              hält, landet direkt in eurer Kasse und trägt mit einem Tipp seinen Kaffee ein.
             </p>
             <p className="mt-4 leading-relaxed text-roest">
               Noch gibt es ihn nicht zu kaufen. Wir bauen gerade die ersten Muster. Wenn du Bescheid bekommen möchtest, sobald es so weit ist,
@@ -62,10 +62,10 @@ export default function AufstellerPage() {
               Öffnet dein E-Mail-Programm mit einer vorbereiteten Nachricht an {CONTACT}. Wir nutzen deine Adresse nur, um dir zu antworten.
             </p>
           </div>
-          <div className="kk-wood-dark relative mx-auto flex aspect-[5/4] w-full max-w-[460px] items-end justify-center overflow-hidden rounded-5xl px-6 pb-[7%] pt-8 shadow-warm-lg lg:aspect-square">
+          <div className="kk-wood relative mx-auto flex aspect-[5/4] w-full max-w-[460px] items-end justify-center overflow-hidden rounded-5xl px-6 pb-[7%] pt-8 shadow-warm-lg lg:aspect-square">
             <div className="absolute inset-x-0 top-0 h-[64%] bg-hafer" aria-hidden="true" />
-            <div className="relative w-[52%] lg:w-[74%]">
-              <WoodStand label="Büro 2. OG" title="Zeichnung des Aufstellers: schräg stehendes Holzstück mit eingravierter Tasse und dem Namen der Kasse" />
+            <div className="relative w-[50%] lg:w-[70%]">
+              <WoodStand title="Zeichnung des Aufstellers: kleiner Keil aus Nussbaumholz, auf der schrägen Fläche das Kaffeekumpel-Logo und der Hinweis Handy hier dranhalten" />
             </div>
           </div>
         </section>

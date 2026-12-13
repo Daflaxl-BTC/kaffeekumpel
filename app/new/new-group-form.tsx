@@ -203,14 +203,14 @@ export function NewGroupForm() {
         </div>
       </form>
 
-      {/* Vorschau: der Name auf dem Aufsteller */}
+      {/* Vorschau: Name und Preis der Kasse, daneben der Aufsteller */}
       <aside className="order-1 lg:sticky lg:top-8 lg:order-2" aria-label="Vorschau">
         <div className="relative flex items-center gap-5 overflow-hidden rounded-4xl bg-hafer p-5 sm:p-7 lg:block lg:p-10 lg:text-center">
           <div className="relative w-[34%] max-w-[132px] shrink-0 lg:mx-auto lg:w-[62%] lg:max-w-[240px]">
-            <div className="pointer-events-none absolute -top-[18%] left-[44%] h-[62%] w-[70%] -translate-x-1/2" aria-hidden="true">
+            <div className="pointer-events-none absolute -top-[30%] left-[52%] h-[70%] w-[70%] -translate-x-1/2" aria-hidden="true">
               <Steam active={busy} tone="auto" />
             </div>
-            <WoodStand label={groupName || "Eure Kasse"} />
+            <WoodStand hint={false} />
           </div>
           <div className="min-w-0 lg:mt-6">
             <p className="font-display text-xl font-semibold leading-snug text-espresso [overflow-wrap:anywhere] sm:text-2xl">

@@ -125,8 +125,8 @@ export function HeroScene() {
         </div>
 
         {/* Aufsteller */}
-        <div className="absolute bottom-[21.4%] left-[41%] z-10 w-[21%] sm:left-[46%] sm:z-0 sm:w-[21%]">
-          <WoodStand />
+        <div className="absolute bottom-[17.5%] left-[40%] z-10 w-[24%] sm:left-[44%] sm:z-0 sm:w-[23%]">
+          <WoodStand hint={false} />
         </div>
 
         {/* Handy */}
