@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { addPurchase } from "@/app/g/[slug]/actions";
+import { purchaseOptions } from "@/lib/purchase-categories";
 
 interface Props {
   slug: string;
@@ -13,7 +14,10 @@ interface Props {
 
 export function PurchaseForm({ slug, products, currency }: Props) {
   const [pending, startTransition] = useTransition();
-  const [productName, setProductName] = useState(products[0]?.name ?? "");
+  const options = purchaseOptions(products.map((p) => p.name));
+  const [productName, setProductName] = useState(
+    options.own[0] ?? options.suggestions[0] ?? "",
+  );
   const [customProduct, setCustomProduct] = useState("");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
@@ -55,20 +59,34 @@ export function PurchaseForm({ slug, products, currency }: Props) {
           value={productName}
           onChange={(e) => setProductName(e.target.value)}
           disabled={customProduct.length > 0}
+          aria-label="Was wurde eingekauft?"
           className="w-full min-w-0 rounded-xl bg-crema shadow-[inset_0_1px_2px_rgba(91,58,30,0.18),inset_0_0_0_1px_rgba(166,124,82,0.22)] px-3 py-2 text-sm disabled:opacity-50"
         >
-          {products.length === 0 && <option value="">noch keins</option>}
-          {products.map((p) => (
-            <option key={p.id} value={p.name}>
-              {p.name}
-            </option>
-          ))}
+          {options.own.length > 0 && (
+            <optgroup label="Eure Einkäufe">
+              {options.own.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          {options.suggestions.length > 0 && (
+            <optgroup label={options.own.length > 0 ? "Weitere Vorschläge" : "Vorschläge"}>
+              {options.suggestions.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </optgroup>
+          )}
         </select>
         <input
           type="text"
           value={customProduct}
           onChange={(e) => setCustomProduct(e.target.value)}
-          placeholder="oder neu, z. B. Bohnen"
+          placeholder="oder etwas anderes, z. B. Kekse"
+          aria-label="Anderer Einkauf"
           maxLength={60}
           className="w-full min-w-0 rounded-xl bg-crema shadow-[inset_0_1px_2px_rgba(91,58,30,0.18),inset_0_0_0_1px_rgba(166,124,82,0.22)] px-3 py-2 text-sm"
         />
