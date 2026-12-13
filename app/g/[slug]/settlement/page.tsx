@@ -5,10 +5,12 @@ import { readSessionCookie } from "@/lib/auth/session";
 import { computeSettlement } from "@/lib/settlement/calculate";
 import { buildPaypalMeLink } from "@/lib/settlement/paypal";
 import { loadEventsAfter } from "@/lib/api/events-load";
+import { loadOpenDebts } from "@/lib/api/settlement";
 import { formatEuro } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { FinalizeButton } from "./finalize-button";
+import { OpenDebts } from "./open-debts";
 
 export default async function SettlementPage({
   params,
@@ -63,6 +65,7 @@ export default async function SettlementPage({
   );
 
   const memberById = new Map(allMembers.map((m) => [m.id, m]));
+  const openDebts = await loadOpenDebts(sb, allMembers, group.currency);
   const isAdmin =
     memberList.find((m) => m.id === session.member_id)?.role === "admin";
 
@@ -86,8 +89,17 @@ export default async function SettlementPage({
         </p>
       </div>
 
+      {openDebts.length > 0 && (
+        <section className="mb-6" aria-labelledby="open-debts-heading">
+          <h2 id="open-debts-heading" className="text-sm font-semibold text-roest mb-2">
+            Noch offen aus der letzten Abrechnung ({openDebts.length})
+          </h2>
+          <OpenDebts slug={slug} meId={session.member_id} currency={group.currency} debts={openDebts} />
+        </section>
+      )}
+
       <section className="mb-6">
-        <h2 className="text-sm font-semibold text-roest mb-2">Stand</h2>
+        <h2 className="text-sm font-semibold text-roest mb-2">Stand seit der letzten Abrechnung</h2>
         <div className="grid gap-2">
           {balances.map((b) => {
             const m = memberById.get(b.member_id);
@@ -183,8 +195,8 @@ export default async function SettlementPage({
           </h2>
           <Card>
             <p className="text-sm text-roest mb-3">
-              Schließt den aktuellen Zeitraum ab. Danach beginnt ein neuer
-              Abrechnungslauf mit Saldo 0.
+              Schließt den aktuellen Zeitraum ab. Die Überweisungen stehen danach oben als
+              offen, bis sie bezahlt und abgehakt sind. Der neue Zeitraum beginnt bei null.
             </p>
             <FinalizeButton slug={slug} />
           </Card>

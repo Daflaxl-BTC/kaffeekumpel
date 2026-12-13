@@ -98,6 +98,8 @@ export interface GroupSnapshot {
   group: GroupBlock;
   /** Eigenes Mitglied. E-Mail und PayPal-Name gibt es nur hier, nie in `members`. */
   me: { member_id: string; name: string; role: "admin" | "member"; email: string | null; paypal_handle: string | null };
+  /** Was ich aus abgeschlossenen Abrechnungen noch zu überweisen habe (Summe in Cents, 0 = nichts offen). */
+  my_open_debt_cents: number;
   members: PublicMember[];
   events: EventRow[];
   products: ProductRow[];
@@ -116,9 +118,24 @@ export interface SettlementTransfer extends Transfer {
   paypal_url: string | null;
 }
 
+/** Überweisung aus einer abgeschlossenen Abrechnung, die noch nicht als bezahlt markiert ist. */
+export interface OpenDebt {
+  id: string;
+  from_member_id: string;
+  to_member_id: string;
+  from_name: string;
+  to_name: string;
+  amount_cents: number;
+  /** paypal.me-Link zum Bezahlen, falls die empfangende Person einen PayPal-Namen hinterlegt hat. */
+  paypal_url: string | null;
+  created_at: string;
+}
+
 export interface SettlementSnapshot {
   covered_from: string;
   balances: (MemberBalance & { name: string })[];
   transfers: SettlementTransfer[];
+  /** Offene Überweisungen aus früheren, abgeschlossenen Abrechnungen der Kasse. */
+  open_debts: OpenDebt[];
   is_admin: boolean;
 }

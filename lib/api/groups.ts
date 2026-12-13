@@ -9,6 +9,7 @@ import { supabaseService } from "@/lib/supabase/server";
 import { generateSlug } from "@/lib/slug";
 import { computeCleaningStatus } from "@/lib/cleaning";
 import { siteUrl } from "@/lib/site";
+import { loadMyOpenDebtCents } from "@/lib/api/settlement";
 import { computeSettlement } from "@/lib/settlement/calculate";
 import type { SessionPayload } from "@/lib/auth/session";
 import { ApiError } from "@/lib/api/http";
@@ -186,7 +187,7 @@ export async function loadGroupState(session: SessionPayload, opts: GroupStateOp
   const bountyEnabled = group.bounty_enabled === true;
   const windowStart = new Date(now.getTime() - KONTO_WINDOW_DAYS * DAY_MS).toISOString();
 
-  const [membersRes, productsRes, recentRes, lastSettlementRes, windowEvents, taskRows] = await Promise.all([
+  const [membersRes, productsRes, recentRes, lastSettlementRes, windowEvents, taskRows, myOpenDebtCents] = await Promise.all([
     sb.from("members").select("*").eq("group_id", group.id).eq("active", true).order("created_at", { ascending: true }),
     sb.from("products").select("*").eq("group_id", group.id).order("name"),
     sb.from("events").select("*").eq("group_id", group.id).order("created_at", { ascending: false }).limit(30),
@@ -199,6 +200,7 @@ export async function loadGroupState(session: SessionPayload, opts: GroupStateOp
       .maybeSingle(),
     loadEventsAfter(sb, group.id, windowStart),
     bountyEnabled ? listTasks(group.id) : Promise.resolve(null),
+    loadMyOpenDebtCents(sb, session.member_id),
   ]);
 
   const memberList = (membersRes.data ?? []) as MemberRow[];
@@ -306,6 +308,7 @@ export async function loadGroupState(session: SessionPayload, opts: GroupStateOp
         email: me.email ?? null,
         paypal_handle: me.paypal_handle ?? null,
       },
+      my_open_debt_cents: myOpenDebtCents,
       members: memberList.map((m) => ({ id: m.id, name: m.name, role: m.role })),
       events: recentEvents,
       products: productList,

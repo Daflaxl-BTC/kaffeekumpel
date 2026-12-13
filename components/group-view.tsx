@@ -106,6 +106,15 @@ export function GroupView({
                 Zur Abrechnung
               </Link>
             </div>
+            {snapshot.my_open_debt_cents > 0 && (
+              <Link
+                href={`/g/${slug}/settlement`}
+                className="mt-3 flex min-h-[44px] items-center justify-between gap-3 rounded-xl bg-[#F4D9D2] px-4 py-2 text-sm font-medium text-[#7E2F1E]"
+              >
+                <span>Aus der letzten Abrechnung sind noch {formatEuro(snapshot.my_open_debt_cents, group.currency)} offen.</span>
+                <span className="shrink-0 underline underline-offset-4">Jetzt zahlen</span>
+              </Link>
+            )}
             <EventButtons
               slug={slug}
               memberId={me.member_id}

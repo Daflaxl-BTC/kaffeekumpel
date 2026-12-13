@@ -60,6 +60,7 @@ function sample(now: Date): GroupSnapshot {
       extras_cents_per_cup: 3,
     },
     me: { ...jana, role: "admin", email: null, paypal_handle: null },
+    my_open_debt_cents: 0,
     members: [
       { id: jana.member_id, name: jana.name, role: "admin" },
       { id: tom.member_id, name: tom.name, role: "member" },

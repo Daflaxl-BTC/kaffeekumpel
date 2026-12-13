@@ -1,30 +1,44 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { finalizeSettlement } from "./actions";
 
 export function FinalizeButton({ slug }: { slug: string }) {
   const [pending, startTransition] = useTransition();
+  const [open, setOpen] = useState(false);
 
   const handle = () => {
-    if (!confirm("Abrechnung wirklich jetzt abschließen?")) return;
     const fd = new FormData();
     fd.set("slug", slug);
     startTransition(async () => {
       try {
         await finalizeSettlement(fd);
-        toast.success("Abrechnung abgeschlossen!");
+        toast.success("Abrechnung abgeschlossen");
+        setOpen(false);
       } catch (e) {
-        toast.error(e instanceof Error ? e.message : "Fehler");
+        toast.error(e instanceof Error ? e.message : "Das hat nicht geklappt.");
       }
     });
   };
 
+  if (!open) {
+    return (
+      <Button type="button" onClick={() => setOpen(true)} size="md">
+        Jetzt abschließen
+      </Button>
+    );
+  }
+
   return (
-    <Button onClick={handle} loading={pending} size="md">
-      {pending ? "Schließt ab…" : "Jetzt abschließen"}
-    </Button>
+    <div className="grid gap-2 sm:grid-cols-2">
+      <Button type="button" variant="secondary" onClick={() => setOpen(false)} disabled={pending}>
+        Abbrechen
+      </Button>
+      <Button type="button" onClick={handle} loading={pending}>
+        {pending ? "Schließt ab…" : "Ja, abschließen"}
+      </Button>
+    </div>
   );
 }

@@ -6,11 +6,12 @@
 import { supabaseService } from "@/lib/supabase/server";
 import { FORMER_MEMBER } from "@/lib/api/leave";
 import { computeSettlement } from "@/lib/settlement/calculate";
-import { buildPaypalMeLink } from "@/lib/settlement/paypal";
+import { buildPaypalMeLink, isValidPaypalHandle } from "@/lib/settlement/paypal";
 import type { SessionPayload } from "@/lib/auth/session";
 import { ApiError } from "@/lib/api/http";
 import { loadEventsAfter } from "@/lib/api/events-load";
-import type { GroupRow, MemberRow, SettlementSnapshot } from "@/lib/api/types";
+import { assertActiveMember } from "@/lib/api/context";
+import type { GroupRow, MemberRow, OpenDebt, SettlementSnapshot } from "@/lib/api/types";
 
 async function loadGroupAndPeriod(slug: string) {
   const sb = supabaseService();
@@ -32,6 +33,67 @@ async function loadGroupAndPeriod(slug: string) {
 
   const coveredFrom = lastSettlement ? new Date(lastSettlement.covered_to) : new Date(group.created_at);
   return { sb, group, coveredFrom };
+}
+
+export interface DebtRow {
+  id: string;
+  from_member_id: string;
+  to_member_id: string;
+  amount_cents: number;
+  created_at: string;
+}
+
+type DebtMember = Pick<MemberRow, "id" | "name" | "paypal_handle">;
+
+/**
+ * Macht aus Datenbankzeilen die Anzeige: Namen dazu (ehemalige Mitglieder ohne
+ * Namen) und der paypal.me-Link, wenn die empfangende Person einen gültigen
+ * PayPal-Namen hat. Reine Funktion, damit sie ohne Datenbank testbar ist.
+ */
+export function presentOpenDebts(rows: DebtRow[], members: DebtMember[], currency: GroupRow["currency"]): OpenDebt[] {
+  const byId = new Map(members.map((m) => [m.id, m]));
+  return rows.map((d) => {
+    const to = byId.get(d.to_member_id);
+    const handle = to?.paypal_handle ?? null;
+    const canPay = !!handle && isValidPaypalHandle(handle) && Number.isInteger(d.amount_cents) && d.amount_cents > 0;
+    return {
+      id: d.id,
+      from_member_id: d.from_member_id,
+      to_member_id: d.to_member_id,
+      from_name: byId.get(d.from_member_id)?.name ?? FORMER_MEMBER,
+      to_name: to?.name ?? FORMER_MEMBER,
+      amount_cents: d.amount_cents,
+      paypal_url: canPay ? buildPaypalMeLink({ handle: handle!, amount_cents: d.amount_cents, currency }) : null,
+      created_at: d.created_at,
+    };
+  });
+}
+
+/**
+ * Offene Überweisungen einer Kasse. Mitglieder gehören immer zu genau einer
+ * Kasse, deshalb genügt der Filter über die zahlende Person.
+ */
+export async function loadOpenDebts(
+  sb: ReturnType<typeof supabaseService>,
+  members: DebtMember[],
+  currency: GroupRow["currency"],
+): Promise<OpenDebt[]> {
+  if (members.length === 0) return [];
+  const { data, error } = await sb
+    .from("debts")
+    .select("id, from_member_id, to_member_id, amount_cents, created_at")
+    .eq("status", "open")
+    .in("from_member_id", members.map((m) => m.id))
+    .order("created_at", { ascending: true });
+  if (error) throw new ApiError(500, "db_error", error.message);
+  return presentOpenDebts((data ?? []) as DebtRow[], members, currency);
+}
+
+/** Summe dessen, was ein Mitglied aus abgeschlossenen Abrechnungen noch zu überweisen hat. */
+export async function loadMyOpenDebtCents(sb: ReturnType<typeof supabaseService>, memberId: string): Promise<number> {
+  const { data, error } = await sb.from("debts").select("amount_cents").eq("status", "open").eq("from_member_id", memberId);
+  if (error) return 0; // Der Hinweis in der Kassenansicht ist nur ein Hinweis; die Abrechnung selbst meldet Fehler.
+  return ((data ?? []) as { amount_cents: number }[]).reduce((sum, d) => sum + d.amount_cents, 0);
 }
 
 /** Lesezustand des aktuellen Abrechnungszeitraums — spiegelt settlement/page.tsx. */
@@ -61,6 +123,7 @@ export async function getSettlementSnapshot(session: SessionPayload): Promise<Se
 
   const byId = new Map(allMembers.map((m) => [m.id, m]));
   const activeIds = new Set(memberList.map((m) => m.id));
+  const openDebts = await loadOpenDebts(sb, allMembers, group.currency);
   const isAdmin = activeIds.has(session.member_id) && byId.get(session.member_id)?.role === "admin";
 
   return {
@@ -80,6 +143,7 @@ export async function getSettlementSnapshot(session: SessionPayload): Promise<Se
           : null,
       };
     }),
+    open_debts: openDebts,
     is_admin: isAdmin,
   };
 }
@@ -140,12 +204,22 @@ export async function finalizeSettlementCore(session: SessionPayload): Promise<{
 }
 
 /** Markiert eine Schuld als bezahlt — nur der Schuldner selbst. */
+/**
+ * Markiert eine offene Überweisung als bezahlt. Das dürfen die zahlende und die
+ * empfangende Person: Wer überwiesen hat, hakt ab; wer das Geld bekommen hat, auch.
+ */
 export async function markDebtPaidCore(session: SessionPayload, debtId: string): Promise<void> {
+  await assertActiveMember(session);
   const sb = supabaseService();
-  const { error } = await sb
+  const { data, error } = await sb
     .from("debts")
     .update({ status: "paid", paid_at: new Date().toISOString() })
     .eq("id", debtId)
-    .eq("from_member_id", session.member_id);
+    .eq("status", "open")
+    .or(`from_member_id.eq.${session.member_id},to_member_id.eq.${session.member_id}`)
+    .select("id");
   if (error) throw new ApiError(500, "db_error", error.message);
+  if (!data || data.length === 0) {
+    throw new ApiError(404, "debt_not_found", "Diese Überweisung ist schon erledigt oder gehört nicht zu dir.");
+  }
 }
