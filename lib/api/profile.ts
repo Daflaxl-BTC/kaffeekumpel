@@ -17,23 +17,45 @@ export const ProfileSchema = z.object({
 });
 export type ProfileInput = z.infer<typeof ProfileSchema>;
 
+export interface ProfilePatch {
+  name: string;
+  email?: string | null;
+  paypal_handle?: string | null;
+}
+
+/**
+ * Nur gesendete Felder ändern: Ein fehlendes Feld bleibt unberührt, ein leerer
+ * Text löscht den Wert. So verliert niemand E-Mail oder PayPal-Name, wenn ein
+ * Client nur den Namen schickt.
+ */
+export function buildProfilePatch(parsed: ProfileInput): ProfilePatch {
+  const patch: ProfilePatch = { name: parsed.name };
+  if (parsed.email !== undefined) patch.email = parsed.email || null;
+  if (parsed.paypalHandle !== undefined) {
+    const handle = parsed.paypalHandle ? normalizePaypalHandle(parsed.paypalHandle) : "";
+    if (handle && !isValidPaypalHandle(handle)) {
+      throw new ApiError(422, "invalid_paypal_handle", "Ungültiger PayPal-Handle (nur Buchstaben/Zahlen, max 20).");
+    }
+    patch.paypal_handle = handle || null;
+  }
+  return patch;
+}
+
 export async function saveProfileCore(
   session: SessionPayload,
   input: ProfileInput,
-): Promise<{ name: string; paypal_handle: string | null }> {
-  const parsed = ProfileSchema.parse(input);
-
-  const handle = parsed.paypalHandle ? normalizePaypalHandle(parsed.paypalHandle) : "";
-  if (handle && !isValidPaypalHandle(handle)) {
-    throw new ApiError(422, "invalid_paypal_handle", "Ungültiger PayPal-Handle (nur Buchstaben/Zahlen, max 20).");
-  }
+): Promise<{ name: string; email: string | null; paypal_handle: string | null }> {
+  const patch = buildProfilePatch(ProfileSchema.parse(input));
 
   const sb = supabaseService();
-  const { error } = await sb
+  const { data, error } = await sb
     .from("members")
-    .update({ name: parsed.name, email: parsed.email || null, paypal_handle: handle || null })
-    .eq("id", session.member_id);
+    .update(patch)
+    .eq("id", session.member_id)
+    .select("name, email, paypal_handle")
+    .single();
   if (error) throw new ApiError(500, "db_error", error.message);
 
-  return { name: parsed.name, paypal_handle: handle || null };
+  const row = data as { name: string; email: string | null; paypal_handle: string | null };
+  return { name: row.name, email: row.email, paypal_handle: row.paypal_handle };
 }

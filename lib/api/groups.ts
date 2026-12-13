@@ -295,7 +295,13 @@ export async function loadGroupState(session: SessionPayload, opts: GroupStateOp
     events_truncated: truncated,
     snapshot: {
       group: toGroupBlock(group),
-      me: { member_id: session.member_id, name: me?.name ?? session.name, role: me?.role === "admin" ? "admin" : "member" },
+      me: {
+        member_id: session.member_id,
+        name: me?.name ?? session.name,
+        role: me?.role === "admin" ? "admin" : "member",
+        email: me?.email ?? null,
+        paypal_handle: me?.paypal_handle ?? null,
+      },
       members: memberList.map((m) => ({ id: m.id, name: m.name, role: m.role })),
       events: recentEvents,
       products: productList,

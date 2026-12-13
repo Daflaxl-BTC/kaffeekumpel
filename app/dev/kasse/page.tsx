@@ -59,7 +59,7 @@ function sample(now: Date): GroupSnapshot {
       grams_per_cup: 9,
       extras_cents_per_cup: 3,
     },
-    me: { ...jana, role: "admin" },
+    me: { ...jana, role: "admin", email: null, paypal_handle: null },
     members: [
       { id: jana.member_id, name: jana.name, role: "admin" },
       { id: tom.member_id, name: tom.name, role: "member" },
