@@ -9,9 +9,11 @@ import { joinGroup } from "../actions";
 interface Props {
   slug: string;
   members: { id: string; name: string }[];
+  /** true: nach dem Beitritt mit ?tap=1 zur Kasse (Einstieg über das Schild). */
+  tap?: boolean;
 }
 
-export function JoinForm({ slug, members }: Props) {
+export function JoinForm({ slug, members, tap = false }: Props) {
   const router = useRouter();
   const [mode, setMode] = useState<"existing" | "new">(
     members.length > 0 ? "existing" : "new",
@@ -31,7 +33,7 @@ export function JoinForm({ slug, members }: Props) {
       try {
         await joinGroup(fd);
         toast.success("Willkommen!");
-        router.replace(`/g/${slug}`);
+        router.replace(tap ? `/g/${slug}?tap=1` : `/g/${slug}`);
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Fehler");
       }

@@ -126,7 +126,7 @@ export default async function SettlementPage({
         {transfers.length === 0 ? (
           <Card>
             <p className="text-sm text-kaffee-700">
-              Alles ausgeglichen. Nichts zu überweisen 👌
+              Alles ausgeglichen. Nichts zu überweisen.
             </p>
           </Card>
         ) : (

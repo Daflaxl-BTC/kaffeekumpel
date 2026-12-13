@@ -26,21 +26,30 @@ export function LiveGroupView({ slug, groupId, children }: Props) {
     // Page auch bei Tab-Fokus refreshen
     const onFocus = () => router.refresh();
     window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
+    // Reservierungen in der Putzbörse erzeugen kein Event und kommen deshalb
+    // nicht über Realtime an: solange der Tab sichtbar ist, einmal je Minute
+    // nachladen. Hält auch Countdowns und das Live-Banner ehrlich.
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") router.refresh();
+    }, 60_000);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      clearInterval(timer);
+    };
   }, [router]);
 
   return (
     <div className="relative">
-      <div className="fixed top-2 right-2 z-10 flex items-center gap-1 text-xs bg-white/80 backdrop-blur rounded-full px-2 py-1 border border-kaffee-100">
+      <div
+        className="fixed right-2 top-2 z-10 flex items-center gap-1.5 rounded-full bg-papier px-2.5 py-1 text-xs text-roest shadow-sm"
+        role="status"
+      >
         <span
-          className={`w-2 h-2 rounded-full ${connected ? "bg-emerald-500 animate-pulse" : "bg-kaffee-300"}`}
-          aria-label={connected ? "Live" : "Offline"}
+          className={`h-2 w-2 rounded-full ${connected ? "bg-salbei" : "bg-holz-400"}`}
+          aria-hidden="true"
         />
-        <span className="text-kaffee-700">
-          {connected ? "Live" : "Offline"}
-        </span>
-        <span className="opacity-50">·</span>
-        <span className="font-mono text-kaffee-700">{slug}</span>
+        <span>{connected ? "Live" : "Offline"}</span>
+        <span className="font-mono text-espresso">{slug}</span>
       </div>
       {children}
     </div>

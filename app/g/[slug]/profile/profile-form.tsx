@@ -41,7 +41,7 @@ export function ProfileForm({
           email: email.trim(),
           paypalHandle: paypal.trim(),
         });
-        toast.success("Gespeichert ☕");
+        toast.success("Gespeichert");
         setJustSaved(true);
         setTimeout(() => setJustSaved(false), 2000);
       } catch (err) {
@@ -95,7 +95,7 @@ export function ProfileForm({
           className="w-full rounded-xl border border-kaffee-100 bg-white px-4 py-3 focus:outline-none focus:border-kaffee-500 focus:ring-2 focus:ring-kaffee-500/20 transition-colors"
         />
         <p className="mt-1.5 text-xs text-kaffee-800">
-          Ohne @, nur der Teil nach paypal.me/ — nötig damit andere dir
+          Ohne @, nur der Teil nach paypal.me/. Nötig, damit andere dir
           direkt was überweisen können.
         </p>
       </Field>

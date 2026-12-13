@@ -76,7 +76,7 @@ export function RecapDownload({ slug }: Props) {
         a.click();
         a.remove();
         URL.revokeObjectURL(a.href);
-        toast.success("Rückblick runtergeladen ☕");
+        toast.success("Rückblick heruntergeladen");
       } catch (err) {
         toast.error(
           `Netzwerkfehler: ${err instanceof Error ? err.message : String(err)}`,
@@ -92,7 +92,7 @@ export function RecapDownload({ slug }: Props) {
       <CardTitle>Monats-/Jahresrückblick</CardTitle>
       <p className="mt-1 text-xs text-kaffee-700">
         PDF mit Kennzahlen, Chart, Abrechnung und einem persönlichen
-        Kommentar pro Mitglied – generiert von Claude.
+        Kommentar pro Mitglied, formuliert von Claude.
       </p>
 
       <div className="mt-3 flex flex-wrap gap-2">
@@ -145,7 +145,7 @@ export function RecapDownload({ slug }: Props) {
       </div>
 
       <p className="mt-2 text-[11px] text-kaffee-600">
-        Erste Generierung kann 10–30 Sek dauern – Claude schreibt für jede:n
+        Das Erstellen kann 10 bis 30 Sekunden dauern. Claude schreibt für jede Person
         in eurer Gruppe einen eigenen Einzeiler.
       </p>
     </Card>

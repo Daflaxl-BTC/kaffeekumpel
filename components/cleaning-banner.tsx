@@ -27,7 +27,7 @@ export function CleaningBanner({ status, currentMemberId }: Props) {
       <div className="text-sm">
         {youAreNext ? (
           <>
-            <div className="font-semibold">Du bist dran mit Putzen 🙌</div>
+            <div className="font-semibold">Du bist dran mit Putzen</div>
             <div className="text-xs opacity-80">
               {days_since_last === null
                 ? "Noch nie geputzt."

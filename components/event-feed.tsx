@@ -1,14 +1,16 @@
-import { Coffee, Sparkles, Milk, ShoppingBag } from "lucide-react";
+import { Coffee, Sparkles, Milk, ShoppingBag, BellRing } from "lucide-react";
 import { formatEuro, relativeTimeDE } from "@/lib/utils";
 
 interface Event {
   id: string;
-  type: "coffee" | "cleaning" | "refill" | "purchase";
+  type: string;
   member_id: string;
   product_id: string | null;
   cost_cents: number | null;
   note: string | null;
   created_at: string;
+  task_id?: string | null;
+  reward_cents?: number | null;
 }
 
 interface Member { id: string; name: string }
@@ -20,42 +22,44 @@ interface Props {
   products: Product[];
   coffeePriceCents: number;
   currency: string;
+  /** Titel der Putzbörsen-Aufgaben, um erledigte Aufgaben beim Namen zu nennen. */
+  tasks?: { id: string; title: string }[];
 }
 
-export function EventFeed({
-  events,
-  members,
-  products,
-  coffeePriceCents,
-  currency,
-}: Props) {
-  if (events.length === 0) {
+const KNOWN_TYPES = new Set(["coffee", "cleaning", "refill", "purchase", "round"]);
+
+export function EventFeed({ events, members, products, coffeePriceCents, currency, tasks = [] }: Props) {
+  const visible = events.filter((e) => KNOWN_TYPES.has(e.type));
+  if (visible.length === 0) {
     return (
-      <div className="bg-white/80 rounded-2xl p-6 text-center text-sm text-kaffee-700 border border-kaffee-100">
-        Noch keine Aktivität. Tipp „Kaffee" oben, um loszulegen.
+      <div className="rounded-2xl bg-papier p-6 text-center text-sm text-roest shadow-sm">
+        Noch nichts los. Tipp oben auf „Kaffee“, um loszulegen.
       </div>
     );
   }
 
-  const memberName = (id: string) => members.find((m) => m.id === id)?.name ?? "?";
-  const productName = (id: string | null) =>
-    products.find((p) => p.id === id)?.name ?? "Einkauf";
+  const memberName = (id: string) => members.find((m) => m.id === id)?.name ?? "Jemand";
+  const productName = (id: string | null) => products.find((p) => p.id === id)?.name ?? "Einkauf";
+  const taskTitle = (id: string | null | undefined) => (id ? tasks.find((t) => t.id === id)?.title : undefined);
 
   return (
-    <ul className="divide-y divide-kaffee-100 bg-white/80 rounded-2xl border border-kaffee-100 overflow-hidden">
-      {events.map((e) => (
-        <li key={e.id} className="flex items-center gap-3 px-4 py-3">
-          <div className="shrink-0 w-9 h-9 rounded-xl bg-kaffee-100 flex items-center justify-center text-kaffee-700">
+    <ul className="grid gap-1.5">
+      {visible.map((e) => (
+        <li key={e.id} className="flex items-center gap-3 rounded-xl bg-papier px-4 py-3 shadow-sm">
+          <div
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-hafer text-nuss"
+            aria-hidden="true"
+          >
             <Icon type={e.type} />
           </div>
-          <div className="flex-1 min-w-0">
-            <div className="text-sm text-kaffee-900 truncate">
-              <span className="font-medium">{memberName(e.member_id)}</span>{" "}
-              {labelFor(e, productName, coffeePriceCents, currency)}
+          <div className="min-w-0 flex-1">
+            <div className="text-sm text-espresso">
+              <span className="font-semibold">{memberName(e.member_id)}</span>{" "}
+              {labelFor(e, productName, taskTitle, coffeePriceCents, currency)}
             </div>
-            <div className="text-xs text-kaffee-700">
+            <div className="text-xs text-roest">
               {relativeTimeDE(new Date(e.created_at))}
-              {e.note ? ` · ${e.note}` : ""}
+              {e.note ? `, ${e.note}` : ""}
             </div>
           </div>
         </li>
@@ -64,23 +68,33 @@ export function EventFeed({
   );
 }
 
-function Icon({ type }: { type: Event["type"] }) {
-  if (type === "coffee") return <Coffee className="w-4 h-4" />;
-  if (type === "cleaning") return <Sparkles className="w-4 h-4" />;
-  if (type === "refill") return <Milk className="w-4 h-4" />;
-  return <ShoppingBag className="w-4 h-4" />;
+function Icon({ type }: { type: string }) {
+  if (type === "coffee") return <Coffee className="h-4 w-4" />;
+  if (type === "cleaning") return <Sparkles className="h-4 w-4" />;
+  if (type === "refill") return <Milk className="h-4 w-4" />;
+  if (type === "round") return <BellRing className="h-4 w-4" />;
+  return <ShoppingBag className="h-4 w-4" />;
 }
 
 function labelFor(
   e: Event,
   productName: (id: string | null) => string,
+  taskTitle: (id: string | null | undefined) => string | undefined,
   coffeePriceCents: number,
   currency: string,
 ): string {
-  if (e.type === "coffee")
-    return `hat einen Kaffee (${formatEuro(coffeePriceCents, currency)}) getrunken`;
-  if (e.type === "cleaning") return "hat die Maschine geputzt";
-  if (e.type === "refill") return "hat nachgefüllt";
-  const cost = e.cost_cents ? formatEuro(e.cost_cents, currency) : "—";
-  return `hat ${productName(e.product_id)} für ${cost} gekauft`;
+  if (e.type === "coffee") return `hat einen Kaffee getrunken (${formatEuro(coffeePriceCents, currency)})`;
+  if (e.type === "round") return "hat zur Kaffeerunde gerufen";
+  if (e.type === "cleaning" || e.type === "refill") {
+    const title = taskTitle(e.task_id);
+    const base = title
+      ? `hat erledigt: ${title}`
+      : e.type === "cleaning"
+        ? "hat die Maschine geputzt"
+        : "hat nachgefüllt";
+    const reward = e.reward_cents && e.reward_cents > 0 ? `, Dankeschön ${formatEuro(e.reward_cents, currency)}` : "";
+    return base + reward;
+  }
+  const cost = e.cost_cents ? ` für ${formatEuro(e.cost_cents, currency)}` : "";
+  return `hat ${productName(e.product_id)}${cost} gekauft`;
 }
