@@ -58,7 +58,7 @@ export function LeaveGroup({ slug, groupName, balanceCents, currency }: Props) {
               Abbrechen
             </Button>
             <Button type="button" variant="danger" loading={pending} onClick={onConfirm}>
-              Ja, endgültig verlassen
+              Ja, verlassen
             </Button>
           </div>
         </div>
