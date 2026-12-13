@@ -147,6 +147,15 @@ describe("Tipp-Karten", () => {
     const tips = buildTips({ ...base, tasks: [task("descale", "open"), task("weekly", "assigned")] });
     expect(tips.map((t) => t.id)).toEqual(["care_descale", "affiliate_descaler", "affiliate_cleaning_tabs"]);
     expect(tips[0]!.body).toContain("Anleitung des Herstellers");
+    // Amazon-Pflichtsatz hängt an getrackten Amazon-Karten, sonst nirgends
+    expect(tips[0]!.disclosure).toBeNull();
+    expect(tips[1]!.disclosure).toBe("Als Amazon-Partner verdiene ich an qualifizierten Verkäufen.");
+    const ohneTag = buildTips({
+      ...base,
+      tasks: [task("descale", "open")],
+      recommendations: getPublicRecommendations(NONE),
+    });
+    expect(ohneTag.every((t) => t.disclosure === null && !t.sponsored)).toBe(true);
   });
 
   it("Planer und Tagesimpuls", () => {

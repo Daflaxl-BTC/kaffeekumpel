@@ -11,7 +11,7 @@ import type { BeanForecast } from "@/lib/insights/forecast";
 import { forecastSentence } from "@/lib/insights/forecast";
 import type { CoffeeSlot } from "@/lib/insights/planner";
 import { plannerSentence } from "@/lib/insights/planner";
-import type { Recommendation } from "@/lib/affiliate";
+import { AMAZON_DISCLOSURE, type Recommendation } from "@/lib/affiliate";
 
 export type TipKind = "forecast" | "planner" | "care" | "impulse" | "affiliate";
 
@@ -23,6 +23,11 @@ export interface Tip {
   cta_label: string | null;
   cta_url: string | null;
   sponsored: boolean;
+  /**
+   * Additiv zu SPEC 3: Pflichthinweis, der zusammen mit der Karte angezeigt
+   * werden muss (derzeit der Amazon-Partner-Satz), sonst null.
+   */
+  disclosure: string | null;
 }
 
 export const MAX_TIPS = 5;
@@ -58,6 +63,7 @@ function affiliateTip(
     cta_label: `Bei ${rec.partner_label} ansehen`,
     cta_url: absolute(appUrl, rec.href),
     sponsored: rec.sponsored,
+    disclosure: rec.partner === "amazon" && rec.sponsored ? AMAZON_DISCLOSURE : null,
   };
 }
 
@@ -76,6 +82,7 @@ export function buildTips(input: TipsInput): Tip[] {
       cta_label: null,
       cta_url: null,
       sponsored: false,
+      disclosure: null,
     });
   }
 
@@ -91,6 +98,7 @@ export function buildTips(input: TipsInput): Tip[] {
         cta_label: null,
         cta_url: null,
         sponsored: false,
+        disclosure: null,
       });
     }
     const t = affiliateTip(
@@ -113,6 +121,7 @@ export function buildTips(input: TipsInput): Tip[] {
       cta_label: null,
       cta_url: null,
       sponsored: false,
+      disclosure: null,
     });
     const t = affiliateTip(
       "affiliate_descaler",
@@ -144,6 +153,7 @@ export function buildTips(input: TipsInput): Tip[] {
       cta_label: "In den Kalender",
       cta_url: absolute(input.appUrl, `/api/v1/groups/${input.slug}/planner.ics`),
       sponsored: false,
+      disclosure: null,
     });
   }
 
