@@ -96,7 +96,8 @@ export interface Hero {
 
 export interface GroupSnapshot {
   group: GroupBlock;
-  me: { member_id: string; name: string; role: "admin" | "member" };
+  /** Eigenes Mitglied. E-Mail und PayPal-Name gibt es nur hier, nie in `members`. */
+  me: { member_id: string; name: string; role: "admin" | "member"; email: string | null; paypal_handle: string | null };
   members: PublicMember[];
   events: EventRow[];
   products: ProductRow[];

@@ -55,4 +55,14 @@ describe("computeCleaningStatus", () => {
     const s = computeCleaningStatus(members, [], 7, now);
     expect(s.next_up?.id).toBe("b");
   });
+
+  it("gibt nur öffentliche Mitgliederfelder weiter, auch bei vollen Zeilen", () => {
+    const fullRows = baseMembers.map((m) => ({ ...m, email: `${m.id}@example.org`, paypal_handle: `pp${m.id}`, role: "member" }));
+    const events = [{ member_id: "b", created_at: iso(new Date("2026-04-14")) }];
+    const s = computeCleaningStatus(fullRows, events, 7, now);
+    expect(Object.keys(s.next_up ?? {}).sort()).toEqual(["active", "created_at", "id", "name"]);
+    expect(Object.keys(s.last_cleaned_by ?? {}).sort()).toEqual(["active", "created_at", "id", "name"]);
+    expect(JSON.stringify(s)).not.toContain("example.org");
+    expect(JSON.stringify(s)).not.toContain("ppb");
+  });
 });

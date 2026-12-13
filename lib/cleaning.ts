@@ -22,6 +22,15 @@ export interface CleaningEvent {
 
 export type CleaningUrgency = "ok" | "due_soon" | "overdue";
 
+/**
+ * Nur die öffentlichen Felder weitergeben. Der Status landet im API-Snapshot,
+ * den jedes Mitglied der Kasse liest; Aufrufer übergeben oft volle
+ * Mitgliederzeilen (mit E-Mail und PayPal-Name), die dort nichts verloren haben.
+ */
+function toCleaningMember(m: CleaningMember): CleaningMember {
+  return { id: m.id, name: m.name, created_at: m.created_at, active: m.active };
+}
+
 export interface CleaningStatus {
   next_up: CleaningMember | null;
   last_cleaned_by: CleaningMember | null;
@@ -93,8 +102,8 @@ export function computeCleaningStatus(
   }
 
   return {
-    next_up: ranked[0] ?? null,
-    last_cleaned_by: lastCleanedBy,
+    next_up: ranked[0] ? toCleaningMember(ranked[0]) : null,
+    last_cleaned_by: lastCleanedBy ? toCleaningMember(lastCleanedBy) : null,
     last_cleaned_at: lastCleanedAt,
     days_since_last: daysSince,
     urgency,
