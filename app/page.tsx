@@ -75,7 +75,7 @@ export default function LandingPage() {
     },
     {
       title: "Keine Tracking-Cookies",
-      body: "Keine Werbenetzwerke, keine Profile. Es gibt genau ein Cookie, und das merkt sich nur, zu welcher Kasse du gehörst.",
+      body: "Keine Werbenetzwerke, keine Profile. Wir setzen nur technisch notwendige Cookies, damit dein Gerät weiß, zu welcher Kasse du gehörst.",
     },
     {
       title: "Kostenlos nutzbar",

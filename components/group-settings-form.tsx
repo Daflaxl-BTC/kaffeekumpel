@@ -19,7 +19,7 @@ const inputClass =
   "mt-1 w-full min-h-[44px] rounded-xl border border-holz-400 bg-papier px-3 py-2 text-base text-espresso focus:outline-none focus:ring-2 focus:ring-kupfer";
 const labelClass = "block text-sm font-medium text-espresso";
 const hintClass = "mt-1 text-xs text-roest";
-const cardClass = "rounded-2xl bg-papier p-5 shadow-sm";
+const cardClass = "rounded-3xl bg-papier p-5 shadow-warm";
 
 /** Einstellungen der Kasse (nur Admin): Putzbörse, Tassenpreis mit Kostenrechner, Maschinenmodell. */
 export function GroupSettingsForm({ group }: Props) {
@@ -96,7 +96,7 @@ export function GroupSettingsForm({ group }: Props) {
   return (
     <div className="grid gap-5">
       <section className={cardClass} aria-labelledby="settings-bounty">
-        <h2 id="settings-bounty" className="font-display text-xl text-espresso">
+        <h2 id="settings-bounty" className="font-display text-xl font-semibold text-espresso">
           Putzbörse
         </h2>
         <p className="mt-1 text-sm text-roest">
@@ -138,7 +138,7 @@ export function GroupSettingsForm({ group }: Props) {
       </section>
 
       <section className={cardClass} aria-labelledby="settings-price">
-        <h2 id="settings-price" className="font-display text-xl text-espresso">
+        <h2 id="settings-price" className="font-display text-xl font-semibold text-espresso">
           Tassenpreis
         </h2>
         <label htmlFor="coffee-price" className={`${labelClass} mt-3`}>
@@ -158,7 +158,7 @@ export function GroupSettingsForm({ group }: Props) {
       </section>
 
       <section className={cardClass} aria-labelledby="settings-calc">
-        <h2 id="settings-calc" className="font-display text-xl text-espresso">
+        <h2 id="settings-calc" className="font-display text-xl font-semibold text-espresso">
           Kostenrechner
         </h2>
         <p className="mt-1 text-sm text-roest">
@@ -233,7 +233,7 @@ export function GroupSettingsForm({ group }: Props) {
           {calc ? (
             <>
               <p className="text-sm text-roest">Kostendeckender Preis je Tasse</p>
-              <p className="font-display text-3xl tabular-nums text-espresso">
+              <p className="font-display text-3xl font-semibold tabular-nums text-espresso">
                 {formatEuro(calc.suggestion.suggested_cents, group.currency)}
               </p>
               <dl className="mt-2 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm text-roest">
@@ -289,7 +289,7 @@ export function GroupSettingsForm({ group }: Props) {
       </section>
 
       <section className={cardClass} aria-labelledby="settings-machine">
-        <h2 id="settings-machine" className="font-display text-xl text-espresso">
+        <h2 id="settings-machine" className="font-display text-xl font-semibold text-espresso">
           Maschine
         </h2>
         <label htmlFor="machine-model" className={`${labelClass} mt-3`}>

@@ -10,7 +10,7 @@ import { connectTagAction, startNewGroupAction, useExistingGroupAction } from ".
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Schild einrichten | Kaffeekumpel",
+  title: "Schild einrichten",
   robots: { index: false, follow: false },
 };
 
@@ -32,7 +32,7 @@ const secondaryButton =
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <main className="mx-auto min-h-screen max-w-md bg-crema px-6 py-12 text-espresso">
-      <p className="font-display text-xl text-nuss">Kaffeekumpel</p>
+      <p className="font-display text-xl font-semibold text-nuss">Kaffeekumpel</p>
       {children}
     </main>
   );
@@ -41,7 +41,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 function UnknownTag() {
   return (
     <Shell>
-      <h1 className="mt-6 font-display text-3xl leading-tight">Dieses Schild kennen wir nicht</h1>
+      <h1 className="mt-6 font-display text-3xl font-semibold leading-tight">Dieses Schild kennen wir nicht</h1>
       <p className="mt-3 text-roest">
         Der Code auf dem Schild passt zu keiner Kaffeekasse. Vielleicht ist der Aufkleber beschädigt oder der Link
         wurde unvollständig kopiert.
@@ -88,7 +88,7 @@ export default async function TagPage({
 
   return (
     <Shell>
-      <h1 className="mt-6 font-display text-3xl leading-tight">Schild einrichten</h1>
+      <h1 className="mt-6 font-display text-3xl font-semibold leading-tight">Schild einrichten</h1>
       <p className="mt-3 text-roest">
         Dieses Schild ist noch frei. Verbinde es mit eurer Kaffeekasse, dann genügt künftig ein Tipp mit dem Handy,
         um einen Kaffee einzutragen.
@@ -104,8 +104,8 @@ export default async function TagPage({
       )}
 
       {ownGroup && (
-        <section className="mt-8 rounded-2xl bg-papier p-5 shadow-sm" aria-labelledby="connect-heading">
-          <h2 id="connect-heading" className="font-display text-xl">
+        <section className="mt-8 rounded-3xl bg-papier p-5 shadow-warm" aria-labelledby="connect-heading">
+          <h2 id="connect-heading" className="font-display text-xl font-semibold">
             {ownGroup.name}
           </h2>
           {ownGroup.isAdmin ? (
@@ -124,8 +124,8 @@ export default async function TagPage({
         </section>
       )}
 
-      <section className="mt-8 rounded-2xl bg-papier p-5 shadow-sm" aria-labelledby="new-heading">
-        <h2 id="new-heading" className="font-display text-xl">
+      <section className="mt-8 rounded-3xl bg-papier p-5 shadow-warm" aria-labelledby="new-heading">
+        <h2 id="new-heading" className="font-display text-xl font-semibold">
           {ownGroup ? "Andere Kasse" : "Noch keine Kasse?"}
         </h2>
         <p className="mt-2 text-sm text-roest">
@@ -139,8 +139,8 @@ export default async function TagPage({
         </form>
       </section>
 
-      <section className="mt-6 rounded-2xl bg-papier p-5 shadow-sm" aria-labelledby="existing-heading">
-        <h2 id="existing-heading" className="font-display text-xl">
+      <section className="mt-6 rounded-3xl bg-papier p-5 shadow-warm" aria-labelledby="existing-heading">
+        <h2 id="existing-heading" className="font-display text-xl font-semibold">
           Ich habe schon eine Kasse
         </h2>
         <form action={useExistingGroupAction} className="mt-3 space-y-3">

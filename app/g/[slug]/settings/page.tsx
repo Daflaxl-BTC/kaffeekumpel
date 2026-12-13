@@ -4,7 +4,7 @@ import { readSessionCookie } from "@/lib/auth/session";
 import { loadMemberContext, toGroupBlock } from "@/lib/api/context";
 import { GroupSettingsForm } from "@/components/group-settings-form";
 
-export const metadata = { title: "Einstellungen | Kaffeekumpel" };
+export const metadata = { title: "Einstellungen" };
 
 export default async function SettingsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -28,14 +28,14 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
       >
         Zurück zur Kasse
       </Link>
-      <h1 className="mt-1 font-display text-3xl">Einstellungen</h1>
+      <h1 className="mt-1 font-display text-3xl font-semibold">Einstellungen</h1>
       <p className="mt-1 text-sm text-roest">{group.name}</p>
 
       <div className="mt-6">
         {isAdmin ? (
           <GroupSettingsForm group={group} />
         ) : (
-          <p className="rounded-2xl bg-papier p-5 text-sm text-roest shadow-sm">
+          <p className="rounded-2xl bg-papier p-5 text-sm text-roest shadow-warm-sm">
             Die Einstellungen der Kasse können nur Admins ändern. Aktuell kostet eine Tasse{" "}
             {(group.coffee_price_cents / 100).toLocaleString("de-DE", { style: "currency", currency: group.currency })}
             {group.bounty_enabled ? ", die Putzbörse ist eingeschaltet." : ", die Putzbörse ist ausgeschaltet."}

@@ -14,11 +14,12 @@ import {
 import { forecastSentence } from "@/lib/insights/forecast";
 import { plannerSentence } from "@/lib/insights/planner";
 import { formatCups, formatDayClock, formatDuration } from "@/lib/format";
+import { Badge } from "@/components/ui/badge";
 import type { ApiTask } from "@/lib/bounty/types";
 
-export const metadata = { title: "Vorrat und Pflege | Kaffeekumpel" };
+export const metadata = { title: "Vorrat und Pflege" };
 
-const card = "rounded-2xl bg-papier p-5 shadow-sm";
+const card = "rounded-3xl bg-papier p-5 shadow-warm";
 const linkButton =
   "inline-flex min-h-[44px] items-center rounded-xl bg-hafer px-4 text-sm font-semibold text-espresso transition-colors hover:bg-holz-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kupfer";
 
@@ -46,9 +47,9 @@ function RecommendationLink({ rec }: { rec: Recommendation }) {
           {rec.title} <span className="font-normal text-roest">bei {rec.partner_label}</span>
         </p>
         {rec.sponsored && (
-          <span className="shrink-0 rounded-full bg-hafer px-2 py-0.5 text-xs font-semibold text-roest">
+          <Badge tone="kupfer" className="shrink-0">
             {SPONSORED_LABEL}
-          </span>
+          </Badge>
         )}
       </div>
       <p className="text-sm text-roest">{rec.description}</p>
@@ -86,12 +87,12 @@ export default async function VorratPage({ params }: { params: Promise<{ slug: s
       >
         Zurück zur Kasse
       </Link>
-      <h1 className="mt-1 font-display text-3xl">Vorrat und Pflege</h1>
+      <h1 className="mt-1 font-display text-3xl font-semibold">Vorrat und Pflege</h1>
       <p className="mt-1 text-sm text-roest">{group.name}</p>
 
       <div className="mt-6 grid gap-5">
         <section className={card} aria-labelledby="beans-heading">
-          <h2 id="beans-heading" className="font-display text-xl">
+          <h2 id="beans-heading" className="font-display text-xl font-semibold">
             Bohnen
           </h2>
           {forecast && forecast.status !== "unknown" ? (
@@ -136,7 +137,7 @@ export default async function VorratPage({ params }: { params: Promise<{ slug: s
         </section>
 
         <section className={card} aria-labelledby="care-heading">
-          <h2 id="care-heading" className="font-display text-xl">
+          <h2 id="care-heading" className="font-display text-xl font-semibold">
             Pflege
           </h2>
           {group.machine_model && <p className="mt-1 text-sm text-roest">Maschine: {group.machine_model}</p>}
@@ -166,7 +167,7 @@ export default async function VorratPage({ params }: { params: Promise<{ slug: s
 
         {state.plan.best && (
           <section className={card} aria-labelledby="time-heading">
-            <h2 id="time-heading" className="font-display text-xl">
+            <h2 id="time-heading" className="font-display text-xl font-semibold">
               Kaffeezeit
             </h2>
             <p className="mt-2 text-sm text-roest">{plannerSentence(state.plan.best)}.</p>
@@ -177,7 +178,7 @@ export default async function VorratPage({ params }: { params: Promise<{ slug: s
         )}
 
         <section className={card} aria-labelledby="recs-heading">
-          <h2 id="recs-heading" className="font-display text-xl">
+          <h2 id="recs-heading" className="font-display text-xl font-semibold">
             Nachschub
           </h2>
           <p className="mt-1 text-sm text-roest">
@@ -191,7 +192,7 @@ export default async function VorratPage({ params }: { params: Promise<{ slug: s
               if (items.length === 0) return null;
               return (
                 <div key={category}>
-                  <h3 className="font-display text-lg">{heading}</h3>
+                  <h3 className="font-display text-lg font-semibold">{heading}</h3>
                   <p className="text-sm text-roest">{intro}</p>
                   <ul className="mt-2 grid gap-2">
                     {items.map((rec) => (

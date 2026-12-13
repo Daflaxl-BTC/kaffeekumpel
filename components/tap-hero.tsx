@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { tapEvent } from "@/app/g/[slug]/actions";
 import { formatEuro } from "@/lib/utils";
+import { CoffeeButton } from "@/components/brand/coffee-button";
 
 interface Props {
   slug: string;
@@ -37,20 +38,19 @@ export function TapHero({ slug, coffeePriceCents, currency }: Props) {
   };
 
   return (
-    <section aria-label="Kaffee eintragen" className="rounded-3xl bg-papier p-5 shadow-sm">
-      <p className="text-sm text-roest">Willkommen an der Maschine.</p>
-      <button
-        type="button"
-        onClick={tap}
-        disabled={pending || done}
-        aria-busy={pending || undefined}
-        className="mt-3 flex min-h-[112px] w-full flex-col items-center justify-center gap-1 rounded-2xl bg-kupfer px-6 py-6 text-papier transition-transform active:scale-[0.98] disabled:opacity-80 motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-espresso"
-      >
-        <span className="font-display text-3xl font-semibold">{done ? "Eingetragen" : "Kaffee eintragen"}</span>
-        <span className="rounded-full bg-papier px-3 py-0.5 text-sm font-semibold text-espresso">
-          {formatEuro(coffeePriceCents, currency)}
-        </span>
-      </button>
+    <section aria-label="Kaffee eintragen" className="rounded-4xl bg-papier px-5 pb-6 pt-5 text-center shadow-warm">
+      <p className="font-display text-xl font-semibold text-espresso">Willkommen an der Maschine</p>
+      <p className="mt-1 text-sm text-roest">{done ? "Eingetragen. Lass ihn dir schmecken." : "Ein Tipp, und dein Kaffee ist eingetragen."}</p>
+      <div className="flex justify-center pt-14">
+        <CoffeeButton
+          onTap={tap}
+          pending={pending}
+          disabled={done && !pending}
+          label={done ? "Notiert" : "Kaffee"}
+          priceLabel={formatEuro(coffeePriceCents, currency)}
+          ariaLabel={`Kaffee eintragen, ${formatEuro(coffeePriceCents, currency)}`}
+        />
+      </div>
     </section>
   );
 }

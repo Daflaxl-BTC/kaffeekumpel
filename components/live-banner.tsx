@@ -48,19 +48,28 @@ export function LiveBanner({ slug, live, meId, serverNow }: Props) {
   return (
     <section
       aria-label="Kaffeerunde"
-      className={`rounded-2xl p-4 shadow-sm ${round || sentence ? "bg-espresso text-papier" : "bg-hafer text-espresso"}`}
+      className={`rounded-3xl p-5 ${round || sentence ? "kk-espresso kk-on-dark shadow-warm" : "bg-hafer text-espresso"}`}
     >
+      {(round || sentence) && (
+        <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-holz-200">
+          <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
+            <span className="kk-breathe absolute inset-0 rounded-full bg-salbei" />
+            <span className="relative h-2.5 w-2.5 rounded-full bg-salbei" />
+          </span>
+          {round ? "Kaffeerunde" : "Gerade an der Maschine"}
+        </p>
+      )}
       <div aria-live="polite">
         {round && (
-          <p className="font-display text-lg leading-snug">
+          <p className="font-display text-xl font-semibold leading-snug">
             {roundByMe
               ? `Du hast um ${formatClock(round.at)} Uhr zur Kaffeerunde gerufen.`
               : `${round.called_by.name} ruft zur Kaffeerunde. Kommst du?`}
           </p>
         )}
-        {sentence && <p className={round ? "mt-1 text-sm" : "font-display text-lg leading-snug"}>{sentence}</p>}
+        {sentence && <p className={round ? "mt-1 text-[0.9375rem] text-holz-200" : "font-display text-xl font-semibold leading-snug"}>{sentence}</p>}
         {!round && !sentence && (
-          <p className="text-sm text-roest">Gerade ist niemand an der Maschine. Lust auf eine gemeinsame Pause?</p>
+          <p className="text-[0.9375rem] leading-relaxed text-roest">Gerade ist niemand an der Maschine. Lust auf eine gemeinsame Pause?</p>
         )}
       </div>
       {!roundByMe && (

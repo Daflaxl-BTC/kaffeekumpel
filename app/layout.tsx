@@ -29,6 +29,7 @@ export const metadata: Metadata = {
   },
   description: DESCRIPTION,
   applicationName: "Kaffeekumpel",
+  manifest: "/manifest.webmanifest",
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "48x48" },
@@ -81,10 +82,6 @@ export default function RootLayout({
 }) {
   return (
     <html lang="de">
-      <head>
-        {/* Manifest mit Cookie abrufen, damit es die eigene Kasse als Startadresse nennen kann (app/manifest.ts). */}
-        <link rel="manifest" href="/manifest.webmanifest" crossOrigin="use-credentials" />
-      </head>
       <body className="min-h-screen font-sans antialiased">
         {children}
         <Toaster

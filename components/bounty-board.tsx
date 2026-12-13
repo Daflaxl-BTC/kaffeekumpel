@@ -3,6 +3,8 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Badge, type BadgeTone } from "@/components/ui/badge";
+import { CupGlyph } from "@/components/brand/cup-glyph";
 import { claimTaskAction, completeTaskAction, releaseTaskAction } from "@/app/g/[slug]/actions";
 import { useNow } from "@/hooks/use-now";
 import { formatClock, formatCups, formatDayClock, formatDuration } from "@/lib/format";
@@ -29,11 +31,11 @@ const STATE_LABEL: Record<ApiTask["state"], string> = {
   assigned: "Pflichtrunde",
 };
 
-const STATE_BADGE: Record<ApiTask["state"], string> = {
-  idle: "bg-hafer text-roest",
-  open: "bg-holz-200 text-espresso",
-  claimed: "bg-hafer text-espresso",
-  assigned: "bg-espresso text-papier",
+const STATE_TONE: Record<ApiTask["state"], BadgeTone> = {
+  idle: "neutral",
+  open: "kupfer",
+  claimed: "holz",
+  assigned: "dunkel",
 };
 
 /**
@@ -95,14 +97,14 @@ export function BountyBoard({ slug, tasks, meId, isAdmin, coffeePriceCents, curr
 
   return (
     <section aria-labelledby="bounty-heading">
-      <h2 id="bounty-heading" className="font-display text-xl text-espresso">
+      <h2 id="bounty-heading" className="kk-h3 text-espresso">
         Putzbörse
       </h2>
-      <p className="mt-1 text-sm text-roest">
+      <p className="mt-1 text-[0.9375rem] leading-relaxed text-roest">
         Wer anpackt, bekommt ein Dankeschön in Freitassen. Je länger eine Aufgabe wartet, desto größer wird es.
       </p>
 
-      <ul className="mt-3 grid gap-3">
+      <ul className="mt-4 grid gap-4">
         {tasks.map((task) => {
           const mine = task.claimed_by?.member_id === meId;
           const claimedByOther = task.state === "claimed" && !mine;
@@ -114,33 +116,44 @@ export function BountyBoard({ slug, tasks, meId, isAdmin, coffeePriceCents, curr
           return (
             <li key={task.id}>
               <article
-                className={`rounded-2xl p-4 shadow-sm ${due ? "bg-papier" : "bg-hafer"}`}
+                className={`rounded-3xl p-5 ${due ? "bg-papier shadow-warm" : "bg-hafer"}`}
                 aria-label={`${task.title}, ${STATE_LABEL[task.state]}`}
               >
                 <div className="flex items-start justify-between gap-3">
-                  <h3 className="font-display text-lg leading-snug text-espresso">{task.title}</h3>
-                  <span
-                    className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${STATE_BADGE[task.state]}`}
-                  >
+                  <h3 className="font-display text-xl font-semibold leading-snug text-espresso">{task.title}</h3>
+                  <Badge tone={STATE_TONE[task.state]} className="mt-0.5 shrink-0">
                     {STATE_LABEL[task.state]}
-                  </span>
+                  </Badge>
                 </div>
 
                 {due ? (
-                  <p className="mt-2 text-espresso">
-                    <span className="text-sm text-roest">Dankeschön </span>
-                    <span className="font-display text-2xl tabular-nums">{formatCups(task.reward_cups)}</span>
-                    {coffeePriceCents > 0 && task.reward_cups > 0 && (
-                      <span className="text-sm text-roest"> ({formatEuro(task.reward_cents, currency)})</span>
+                  <div className="mt-4 flex flex-wrap items-end justify-between gap-x-5 gap-y-3">
+                    <p className="flex items-end gap-3 text-espresso">
+                      <span className="font-display text-6xl font-semibold leading-[0.82] tabular-nums">{task.reward_cups}</span>
+                      <span className="text-sm leading-tight text-roest">
+                        <span className="block font-semibold text-espresso">
+                          {task.reward_cups === 1 ? "Freitasse" : "Freitassen"} Dankeschön
+                        </span>
+                        {coffeePriceCents > 0 && task.reward_cups > 0 && (
+                          <span className="block">im Wert von {formatEuro(task.reward_cents, currency)}</span>
+                        )}
+                      </span>
+                    </p>
+                    {task.reward_max_cups <= 10 && (
+                      <div className="flex flex-wrap gap-0.5" aria-hidden="true">
+                        {Array.from({ length: task.reward_max_cups }, (_, i) => (
+                          <CupGlyph key={i} filled={i < task.reward_cups} />
+                        ))}
+                      </div>
                     )}
-                  </p>
+                  </div>
                 ) : null}
 
                 <TaskStatusLine task={task} now={now} meId={meId} />
 
                 {confirming ? (
-                  <div className="mt-3 rounded-xl bg-crema p-3" role="group" aria-label="Aufgabe abschließen">
-                    <p className="text-sm text-espresso">
+                  <div className="mt-4 rounded-2xl bg-hafer p-4" role="group" aria-label="Aufgabe abschließen">
+                    <p className="text-[0.9375rem] leading-relaxed text-espresso">
                       {!due
                         ? "Die Aufgabe ist noch nicht fällig. Du setzt damit die Uhr zurück, ein Dankeschön gibt es erst ab Fälligkeit."
                         : task.reward_cups > 0
@@ -183,7 +196,7 @@ export function BountyBoard({ slug, tasks, meId, isAdmin, coffeePriceCents, curr
                     </div>
                   </div>
                 ) : (
-                  <div className="mt-3 flex flex-wrap gap-2">
+                  <div className="mt-4 flex flex-wrap gap-2">
                     {(task.state === "open" || task.state === "assigned") && (
                       <Button
                         type="button"
@@ -282,9 +295,11 @@ function TaskStatusLine({ task, now, meId }: { task: ApiTask; now: number; meId:
   }
 
   return (
-    <div className="mt-1 space-y-0.5 text-sm text-roest" aria-live="polite">
-      {lines.map((line) => (
-        <p key={line}>{line}</p>
+    <div className="mt-3 space-y-1 text-[0.9375rem] leading-snug text-roest" aria-live="polite">
+      {lines.map((line, i) => (
+        <p key={line} className={i === 0 ? "font-medium text-espresso" : undefined}>
+          {line}
+        </p>
       ))}
     </div>
   );

@@ -50,7 +50,9 @@ describe("Zeiten", () => {
     expect(formatDuration(60 * 60_000)).toBe("1 Std");
     expect(formatDuration(3 * 3_600_000 + 12 * 60_000)).toBe("3 Std 12 Min");
     expect(formatDuration(24 * 3_600_000)).toBe("1 Tag");
-    expect(formatDuration(51 * 3_600_000)).toBe("2 Tage 3 Std");
+    expect(formatDuration(51 * 3_600_000)).toBe("2 Tagen 3 Std");
+    expect(formatDuration(7 * 24 * 3_600_000)).toBe("7 Tagen");
+    expect(formatDuration(27 * 3_600_000)).toBe("1 Tag 3 Std");
     expect(formatDuration(-5)).toBe("1 Min");
   });
 

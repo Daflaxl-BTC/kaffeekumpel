@@ -25,14 +25,14 @@ export default async function ProfilePage({
     <main className="min-h-screen px-6 py-8 max-w-md mx-auto">
       <Link
         href={`/g/${slug}`}
-        className="inline-flex items-center gap-1 text-sm font-medium text-kaffee-800 hover:text-kaffee-900 underline-offset-4 hover:underline"
+        className="inline-flex items-center gap-1 text-sm font-medium text-roest hover:text-espresso underline-offset-4 hover:underline"
       >
-        ← zurück zur Gruppe
+        Zurück zur Kasse
       </Link>
-      <h1 className="text-2xl font-bold text-kaffee-900 mt-2 mb-1">
+      <h1 className="font-display text-3xl font-semibold leading-tight text-espresso mt-2 mb-1">
         Mein Bereich
       </h1>
-      <p className="text-sm text-kaffee-800 mb-6">
+      <p className="text-sm text-roest mb-6">
         Name, E-Mail und PayPal-Handle für die Abrechnung.
       </p>
 

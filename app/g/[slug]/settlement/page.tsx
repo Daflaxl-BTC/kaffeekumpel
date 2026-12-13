@@ -69,12 +69,12 @@ export default async function SettlementPage({
       <div className="mb-4">
         <Link
           href={`/g/${slug}`}
-          className="text-sm text-kaffee-700 hover:underline"
+          className="text-sm text-roest hover:underline"
         >
-          ← zurück zur Gruppe
+          Zurück zur Kasse
         </Link>
-        <h1 className="text-2xl font-bold text-kaffee-900 mt-2">Abrechnung</h1>
-        <p className="text-sm text-kaffee-700">
+        <h1 className="font-display text-3xl font-semibold leading-tight text-espresso mt-2">Abrechnung</h1>
+        <p className="text-sm text-roest">
           Stand seit{" "}
           {coveredFrom.toLocaleDateString("de-DE", {
             day: "numeric",
@@ -85,7 +85,7 @@ export default async function SettlementPage({
       </div>
 
       <section className="mb-6">
-        <h2 className="text-sm font-semibold text-kaffee-700 mb-2">Stand</h2>
+        <h2 className="text-sm font-semibold text-roest mb-2">Stand</h2>
         <div className="grid gap-2">
           {balances.map((b) => {
             const m = memberById.get(b.member_id);
@@ -95,16 +95,16 @@ export default async function SettlementPage({
             return (
               <div
                 key={b.member_id}
-                className="flex items-center justify-between bg-white/80 rounded-xl p-3 border border-kaffee-100"
+                className="flex items-center justify-between bg-papier rounded-xl p-3 "
               >
-                <span className="text-kaffee-900 font-medium">{m.name}</span>
+                <span className="text-espresso font-medium">{m.name}</span>
                 <span
                   className={
                     zero
-                      ? "text-kaffee-700"
+                      ? "text-roest"
                       : positive
-                        ? "text-green-700 font-semibold"
-                        : "text-red-700 font-semibold"
+                        ? "text-[#35502F] font-semibold"
+                        : "text-kirsche font-semibold"
                   }
                 >
                   {zero
@@ -120,12 +120,12 @@ export default async function SettlementPage({
       </section>
 
       <section className="mb-6">
-        <h2 className="text-sm font-semibold text-kaffee-700 mb-2">
+        <h2 className="text-sm font-semibold text-roest mb-2">
           Überweisungen ({transfers.length})
         </h2>
         {transfers.length === 0 ? (
           <Card>
-            <p className="text-sm text-kaffee-700">
+            <p className="text-sm text-roest">
               Alles ausgeglichen. Nichts zu überweisen.
             </p>
           </Card>
@@ -140,13 +140,13 @@ export default async function SettlementPage({
               return (
                 <div
                   key={i}
-                  className="flex items-center justify-between bg-white/80 rounded-xl p-3 border border-kaffee-100"
+                  className="flex items-center justify-between bg-papier rounded-xl p-3 "
                 >
                   <div className="text-sm">
-                    <div className="font-medium text-kaffee-900">
-                      {from.name} → {to.name}
+                    <div className="font-medium text-espresso">
+                      {from.name} an {to.name}
                     </div>
-                    <div className="text-kaffee-700">
+                    <div className="text-roest">
                       {formatEuro(t.amount_cents, group.currency)}
                     </div>
                   </div>
@@ -163,7 +163,7 @@ export default async function SettlementPage({
                       <Button size="sm">Per PayPal zahlen</Button>
                     </a>
                   ) : amILocus && !to.paypal_handle ? (
-                    <span className="text-xs text-kaffee-700/70 text-right max-w-[140px]">
+                    <span className="text-xs text-roest text-right max-w-[140px]">
                       {to.name} hat noch keinen PayPal-Handle hinterlegt
                     </span>
                   ) : null}
@@ -176,11 +176,11 @@ export default async function SettlementPage({
 
       {isAdmin && transfers.length > 0 && (
         <section>
-          <h2 className="text-sm font-semibold text-kaffee-700 mb-2">
+          <h2 className="text-sm font-semibold text-roest mb-2">
             Abrechnung abschließen
           </h2>
           <Card>
-            <p className="text-sm text-kaffee-700 mb-3">
+            <p className="text-sm text-roest mb-3">
               Schließt den aktuellen Zeitraum ab. Danach beginnt ein neuer
               Abrechnungslauf mit Saldo 0.
             </p>

@@ -32,7 +32,11 @@ export function parsePositiveInt(input: string): number | null {
   return Number.parseInt(t, 10);
 }
 
-/** Restdauer grob und gut lesbar: "5 Min", "3 Std 12 Min", "2 Tage 3 Std". */
+/**
+ * Restdauer grob und gut lesbar: "5 Min", "3 Std 12 Min", "2 Tagen 3 Std".
+ * Die Angabe steht in allen Sätzen nach "in" ("Wieder fällig in 7 Tagen."),
+ * deshalb im Dativ: "1 Tag", aber "2 Tagen".
+ */
 export function formatDuration(ms: number): string {
   const totalMin = Math.max(1, Math.ceil(ms / 60_000));
   if (totalMin < 60) return `${totalMin} Min`;
@@ -41,7 +45,7 @@ export function formatDuration(ms: number): string {
   if (totalHours < 24) return min === 0 ? `${totalHours} Std` : `${totalHours} Std ${min} Min`;
   const days = (totalHours - (totalHours % 24)) / 24;
   const hours = totalHours % 24;
-  const dayWord = days === 1 ? "Tag" : "Tage";
+  const dayWord = days === 1 ? "Tag" : "Tagen";
   return hours === 0 ? `${days} ${dayWord}` : `${days} ${dayWord} ${hours} Std`;
 }
 

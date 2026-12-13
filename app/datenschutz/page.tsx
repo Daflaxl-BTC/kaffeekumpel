@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { privacyHostingText, vercelAnalyticsEnabled } from "@/lib/hosting";
+import { AMAZON_DISCLOSURE, SPONSORED_LABEL, getPublicRecommendations } from "@/lib/affiliate";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { SiteFooter } from "@/components/marketing/site-footer";
 
@@ -15,9 +16,12 @@ export const metadata: Metadata = {
  * (Stand 18.11.2026). Jede Änderung an Datenflüssen (neuer Dienst, neue
  * Felder, Magic Link, E-Mail-Versand) muss hier nachgezogen werden.
  *
- * Relaunch 1.0 (13.12.2026): Abschnitt "Empfehlungen und Werbelinks" ergänzt.
- * Er beschreibt lib/affiliate.ts und die Weiterleitung /r/<linkId>; ändert sich
- * dort etwas (Cookie, gespeicherte Felder, weitere Partner), hier nachziehen.
+ * Relaunch 1.0 (13.12.2026): Abschnitte zu Werbelinks, Tagesimpuls und Schildern
+ * ergänzt. Vorlage: docs/relaunch/datenschutz-affiliate.md (beschreibt den Code).
+ * Die Absätze zu Awin und Amazon erscheinen nur, wenn die jeweilige Partner-ID
+ * gesetzt ist (lib/affiliate.ts); ohne ID sind es gewöhnliche Links.
+ * Anschriften der Partner stehen bewusst nur mit Ort: vor Veröffentlichung
+ * gegen deren aktuelles Impressum prüfen und ergänzen.
  */
 
 function Abschnitt({ titel, children }: { titel: string; children: React.ReactNode }) {
@@ -36,13 +40,17 @@ export default function DatenschutzPage() {
   // die folgenden Abschnitte rücken auf.
   const analytics = vercelAnalyticsEnabled();
   const nr = (base: number) => (analytics ? base : base - 1);
+  // Welche Partnerlinks sind tatsächlich getrackt? Danach richten sich die Absätze in Abschnitt 10.
+  const recs = getPublicRecommendations();
+  const awinTracked = recs.some((r) => r.partner === "roastmarket" && r.sponsored);
+  const amazonTracked = recs.some((r) => r.partner === "amazon" && r.sponsored);
   return (
     <>
     <SiteHeader current="recht" />
     <main className="px-5 pt-10 sm:px-8 sm:pt-16 max-w-2xl mx-auto text-espresso [&_a]:underline-offset-4 [&_code]:rounded [&_code]:bg-hafer [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-[0.9em]">
       <h1 className="kk-h2 mb-2">Datenschutzerklärung</h1>
       <p className="text-sm text-roest mb-8">
-        Stand: {hosting.stand}. Abschnitt {nr(10)} zu Empfehlungen und Werbelinks ergänzt am 13. Dezember 2026.
+        Stand: {hosting.stand}. Abschnitte {nr(10)} bis {nr(12)} ergänzt am 13. Dezember 2026.
       </p>
 
       <section className="space-y-8 leading-relaxed">
@@ -93,6 +101,10 @@ export default function DatenschutzPage() {
             Dienst unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG); eine Einwilligung ist dafür nicht
             nötig. Weitere Cookies und Werbewerkzeuge setzen wir nicht ein
             {analytics ? "; zur cookielosen Reichweitenmessung siehe Abschnitt 5." : "."}
+          </p>
+          <p>
+            Nur während ihr ein Schild für die Maschine einrichtet, kommt für höchstens zwei Stunden ein zweites, ebenfalls
+            technisch notwendiges Cookie hinzu (<code>kk_pending_tag</code>, siehe Abschnitt {nr(12)}).
           </p>
         </Abschnitt>
 
@@ -178,24 +190,67 @@ export default function DatenschutzPage() {
 
         <Abschnitt titel={`${nr(10)}. Empfehlungen und Werbelinks`}>
           <p>
-            Auf der Seite <Link className="underline underline-offset-4" href="/empfehlungen">Empfehlungen</Link> und in eurer
-            Kasse können Links zu Händlern stehen, etwa zu roastmarket oder Amazon. Links, an denen wir verdienen, sind als
-            „Werbelink“ gekennzeichnet. Sie führen zunächst über eine Adresse von Kaffeekumpel (<code>/r/…</code>), die euch
-            sofort zum Händler weiterleitet. Dabei zählen wir nur, welcher Link wann angeklickt wurde. Wir setzen dafür kein
-            Cookie und speichern weder eure IP-Adresse noch eine Kennung von euch oder eurer Kasse; die Zählung hat keinen
-            Personenbezug. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO; unser berechtigtes Interesse ist, den kostenlosen
-            Dienst zu finanzieren.
+            In der Kasse, auf der Seite „Vorrat und Pflege“ und auf der Seite{" "}
+            <Link className="underline underline-offset-4" href="/empfehlungen">Empfehlungen</Link> zeigen wir Links zu
+            Händlern, bei denen es Bohnen, Reinigungstabletten, Entkalker und Milchsystemreiniger gibt. Links, an denen
+            wir verdienen, sind mit „{SPONSORED_LABEL}“ gekennzeichnet. Kauft ihr über einen solchen Link ein, erhalten
+            wir vom Händler eine Provision. Für euch ändert sich der Preis nicht. Ein Klick oder Kauf hat keinen Einfluss
+            auf eure Kasse, eure Salden oder die Putzbörse.
           </p>
           <p>
-            Für roastmarket arbeiten wir mit dem Partnernetzwerk der AWIN AG, Berlin, zusammen, für Amazon mit dem
-            Partnerprogramm von Amazon (Amazon Europe Core S.à r.l., Luxemburg). Erst wenn ihr einen solchen Link öffnet,
-            verarbeiten das Partnernetzwerk und der Händler eure Daten in eigener Verantwortung nach ihren eigenen
-            Datenschutzerklärungen. Sie können dabei Cookies setzen, um einen Kauf dem Link zuzuordnen. Wir erfahren nur, dass
-            über einen unserer Links gekauft wurde, nicht von wem.
+            Ein Klick führt zunächst über unsere eigene Adresse <code>kaffeekumpel.eu/r/…</code>. Dabei speichern wir
+            ausschließlich, welcher Link angeklickt wurde und wann. Wir speichern dazu keine IP-Adresse, keine Angaben
+            zu eurem Gerät, keinen Bezug zu eurer Kasse oder eurem Namen und setzen kein Cookie. Diese Zählung ist nicht
+            personenbezogen; sie hilft uns zu verstehen, welche Empfehlungen nützlich sind (Art. 6 Abs. 1 lit. f DSGVO,
+            soweit überhaupt personenbezogene Daten berührt sind).
           </p>
           <p>
-            Dankeschöns, Freitassen oder andere Vorteile in der Kasse hängen nie davon ab, ob jemand einen Werbelink anklickt
-            oder dort etwas kauft. Als Amazon-Partner verdiene ich an qualifizierten Verkäufen.
+            Danach leiten wir euch zum Händler weiter. Ab dort gilt dessen Datenschutzerklärung. Wir geben bei der
+            Weiterleitung keine Daten aus eurer Kasse an die Händler weiter. Die Weiterleitung übermittelt auch keine
+            Herkunftsadresse (Referrer) mit dem Namen oder Kürzel eurer Kasse.
+          </p>
+          {awinTracked && (
+            <p>
+              Links zu roastmarket laufen über das Partnernetzwerk der AWIN AG, Berlin. Awin erkennt über den Link und
+              über eigene Cookies oder vergleichbare Techniken auf seiner Seite, dass ihr von Kaffeekumpel kommt, damit
+              ein Kauf uns zugeordnet werden kann. Wir erhalten von Awin nur zusammengefasste Angaben zu Klicks und
+              Provisionen, keine Angaben dazu, wer gekauft hat.
+            </p>
+          )}
+          {amazonTracked && (
+            <p>
+              Links zu Amazon enthalten unsere Partnerkennung. Anbieter ist die Amazon Europe Core S.à r.l., Luxemburg.
+              Amazon setzt auf seiner Seite eigene Cookies, um einen Kauf unserer Empfehlung zuzuordnen. Wir erfahren
+              nicht, wer gekauft hat. {AMAZON_DISCLOSURE}
+            </p>
+          )}
+          <p>
+            Links ohne den Hinweis „{SPONSORED_LABEL}“ sind gewöhnliche Verweise auf die Seite eines Händlers. Wir
+            verdienen daran nichts. Auch hier zählen wir nur, welcher Link wann angeklickt wurde.
+          </p>
+        </Abschnitt>
+
+        <Abschnitt titel={`${nr(11)}. Kurze Hinweise in der Kasse`}>
+          <p>
+            In der Kasse zeigen wir einen kurzen Satz zur Lage des Tages, zum Beispiel wie viele Tassen heute schon
+            eingetragen sind. Ist die Funktion aktiv, lassen wir diesen Satz höchstens einmal je Kasse und Tag von einem
+            Sprachmodell der Anthropic PBC (Anschrift siehe Abschnitt {nr(6)}) formulieren. Dafür übermitteln wir
+            ausschließlich Zahlen: Tassen heute und in den letzten sieben Tagen, Anzahl der aktiven Mitglieder, Anzahl
+            offener Aufgaben, geschätzte Reichweite der Bohnen in Tagen und den Wochentag. Namen von Personen oder
+            Kassen übermitteln wir nicht. Das Ergebnis speichern wir für den Tag zwischen. Die Bohnenprognose und die
+            übliche Kaffeezeit berechnen wir selbst, ohne Sprachmodell. Rechtsgrundlage und Übermittlung in die USA wie
+            in Abschnitt {nr(6)}.
+          </p>
+        </Abschnitt>
+
+        <Abschnitt titel={`${nr(12)}. Schilder mit NFC und QR-Code`}>
+          <p>
+            Schilder für die Maschine tragen eine feste Adresse der Form <code>kaffeekumpel.eu/n/&lt;Code&gt;</code>. Zu
+            jedem Code speichern wir, mit welcher Kasse er verbunden ist, wann er verbunden wurde und welches Mitglied
+            ihn verbunden hat. Wer den Code auf dem Schild kennt, kann sehen, zu welcher Kasse es gehört, und gelangt
+            auf deren Beitrittsseite. Während des Einrichtens merken wir uns den Code bis zu zwei Stunden in einem
+            technisch notwendigen Cookie (<code>kk_pending_tag</code>), damit ihr das Schild nach dem Anlegen oder
+            Betreten einer Kasse verbinden könnt.
           </p>
         </Abschnitt>
       </section>

@@ -1,5 +1,6 @@
 import { SPONSORED_LABEL, SPONSORED_REL } from "@/lib/affiliate";
 import type { Tip } from "@/lib/tips";
+import { Badge } from "@/components/ui/badge";
 
 interface Props {
   tips: Tip[];
@@ -29,7 +30,7 @@ export function TipCards({ tips }: Props) {
 
   return (
     <section aria-labelledby="tips-heading">
-      <h2 id="tips-heading" className="font-display text-xl text-espresso">
+      <h2 id="tips-heading" className="kk-h3 text-espresso">
         Gut zu wissen
       </h2>
       <ul className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -37,16 +38,16 @@ export function TipCards({ tips }: Props) {
           const link = tip.cta_url ? localHref(tip.cta_url) : null;
           return (
             <li key={tip.id}>
-              <article className="flex h-full flex-col rounded-2xl bg-papier p-4 shadow-sm">
+              <article className="flex h-full flex-col rounded-3xl bg-papier p-5 shadow-warm">
                 <div className="flex items-start justify-between gap-2">
-                  <h3 className="font-display text-lg leading-snug text-espresso">{tip.title}</h3>
+                  <h3 className="font-display text-lg font-semibold leading-snug text-espresso">{tip.title}</h3>
                   {tip.sponsored && (
-                    <span className="shrink-0 rounded-full bg-hafer px-2 py-0.5 text-xs font-semibold text-roest">
+                    <Badge tone="kupfer" className="shrink-0">
                       {SPONSORED_LABEL}
-                    </span>
+                    </Badge>
                   )}
                 </div>
-                <p className="mt-1 flex-1 text-sm text-roest">{tip.body}</p>
+                <p className="mt-1.5 flex-1 text-[0.9375rem] leading-relaxed text-roest">{tip.body}</p>
                 {link && tip.cta_label && (
                   <a
                     href={link.href}

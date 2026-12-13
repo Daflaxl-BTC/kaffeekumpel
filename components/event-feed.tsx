@@ -32,7 +32,7 @@ export function EventFeed({ events, members, products, coffeePriceCents, currenc
   const visible = events.filter((e) => KNOWN_TYPES.has(e.type));
   if (visible.length === 0) {
     return (
-      <div className="rounded-2xl bg-papier p-6 text-center text-sm text-roest shadow-sm">
+      <div className="rounded-2xl bg-papier p-6 text-center text-sm text-roest shadow-warm-sm">
         Noch nichts los. Tipp oben auf „Kaffee“, um loszulegen.
       </div>
     );
@@ -45,7 +45,7 @@ export function EventFeed({ events, members, products, coffeePriceCents, currenc
   return (
     <ul className="grid gap-1.5">
       {visible.map((e) => (
-        <li key={e.id} className="flex items-center gap-3 rounded-xl bg-papier px-4 py-3 shadow-sm">
+        <li key={e.id} className="flex items-center gap-3 rounded-xl bg-papier px-4 py-3 shadow-warm-sm">
           <div
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-hafer text-nuss"
             aria-hidden="true"

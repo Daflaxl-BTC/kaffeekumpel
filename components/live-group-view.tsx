@@ -41,7 +41,7 @@ export function LiveGroupView({ slug, groupId, children }: Props) {
   return (
     <div className="relative">
       <div
-        className="fixed right-2 top-2 z-10 flex items-center gap-1.5 rounded-full bg-papier px-2.5 py-1 text-xs text-roest shadow-sm"
+        className="fixed bottom-3 right-3 z-10 flex items-center gap-1.5 rounded-full bg-papier px-3 py-1.5 text-xs font-medium text-roest shadow-warm"
         role="status"
       >
         <span
@@ -49,7 +49,7 @@ export function LiveGroupView({ slug, groupId, children }: Props) {
           aria-hidden="true"
         />
         <span>{connected ? "Live" : "Offline"}</span>
-        <span className="font-mono text-espresso">{slug}</span>
+        <span className="kk-tabular tracking-wider text-espresso">{slug}</span>
       </div>
       {children}
     </div>

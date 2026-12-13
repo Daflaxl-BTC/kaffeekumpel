@@ -59,8 +59,8 @@ export function RecapDownload({ slug }: Props) {
   const href = `/api/recap/${slug}?period=${period}&ref=${encodeURIComponent(ref)}&format=html`;
 
   return (
-    <div className="rounded-2xl bg-papier p-4 shadow-sm">
-      <h2 className="font-display text-xl text-espresso">Rückblick</h2>
+    <div className="rounded-3xl bg-papier p-5 shadow-warm">
+      <h2 className="kk-h3 text-espresso">Rückblick</h2>
       <p className="mt-1 text-sm text-roest">
         Kennzahlen, Verlauf, Abrechnung und ein persönlicher Satz für jede Person. Zum Ansehen, Drucken oder als PDF
         sichern.
@@ -72,7 +72,7 @@ export function RecapDownload({ slug }: Props) {
             type="button"
             aria-pressed={period === "month"}
             onClick={() => onPeriodChange("month")}
-            className={`${toggleBase} ${period === "month" ? "bg-papier text-espresso shadow-sm" : "text-roest"}`}
+            className={`${toggleBase} ${period === "month" ? "bg-papier text-espresso shadow-warm-sm" : "text-roest"}`}
           >
             Monat
           </button>
@@ -80,7 +80,7 @@ export function RecapDownload({ slug }: Props) {
             type="button"
             aria-pressed={period === "year"}
             onClick={() => onPeriodChange("year")}
-            className={`${toggleBase} ${period === "year" ? "bg-papier text-espresso shadow-sm" : "text-roest"}`}
+            className={`${toggleBase} ${period === "year" ? "bg-papier text-espresso shadow-warm-sm" : "text-roest"}`}
           >
             Jahr
           </button>

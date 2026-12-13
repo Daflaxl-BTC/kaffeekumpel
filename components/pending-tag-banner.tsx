@@ -35,8 +35,8 @@ export function PendingTagBanner({ slug, code, isAdmin }: Props) {
     });
 
   return (
-    <section aria-label="Schild verbinden" className="rounded-2xl bg-papier p-4 shadow-sm">
-      <h2 className="font-display text-lg text-espresso">Schild verbinden</h2>
+    <section aria-label="Schild verbinden" className="rounded-3xl bg-papier p-5 shadow-warm">
+      <h2 className="font-display text-lg font-semibold text-espresso">Schild verbinden</h2>
       <p className="mt-1 text-sm text-roest">
         Du hast das Schild <span className="font-mono tracking-widest text-espresso">{code}</span> gescannt.{" "}
         {isAdmin

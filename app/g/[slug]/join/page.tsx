@@ -30,11 +30,11 @@ export default async function JoinPage({
 
   return (
     <main className="min-h-screen px-6 py-12 max-w-md mx-auto">
-      <h1 className="text-3xl font-bold text-kaffee-900 mb-1">
+      <h1 className="font-display text-3xl font-semibold leading-tight text-espresso mb-1">
         Willkommen bei<br />
-        <span className="text-kaffee-700">{group.name}</span>
+        <span className="text-roest">{group.name}</span>
       </h1>
-      <p className="text-kaffee-700 mb-6">
+      <p className="text-roest mb-6">
         Wer bist du? Das merken wir uns auf diesem Gerät, du musst dich nicht
         registrieren.
       </p>
