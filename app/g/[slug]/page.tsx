@@ -81,6 +81,9 @@ export default async function GroupPage({
             <Link href={`/g/${slug}/profile`} className={headerLink}>
               Mein Bereich
             </Link>
+            <Link href={`/g/${slug}/vorrat`} className={headerLink}>
+              Vorrat und Pflege
+            </Link>
             {isAdmin && (
               <Link href={`/g/${slug}/settings`} className={headerLink}>
                 Einstellungen

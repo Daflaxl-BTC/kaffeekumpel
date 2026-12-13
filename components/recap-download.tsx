@@ -1,9 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Card, CardTitle } from "@/components/ui/card";
+import { useMemo, useState } from "react";
 
 type Period = "month" | "year";
 
@@ -16,13 +13,11 @@ const MONTH_LABELS_DE = [
   "Juli", "August", "September", "Oktober", "November", "Dezember",
 ];
 
-/**
- * Liefert die letzten 12 abgeschlossenen Monate (ref + Label).
- */
+/** Die letzten 12 abgeschlossenen Monate (ref + Label). */
 function recentMonths(): Array<{ ref: string; label: string }> {
   const now = new Date();
   const y = now.getUTCFullYear();
-  const m = now.getUTCMonth(); // 0..11 (aktueller Monat)
+  const m = now.getUTCMonth();
   const out: Array<{ ref: string; label: string }> = [];
   for (let i = 1; i <= 12; i++) {
     const d = new Date(Date.UTC(y, m - i, 1));
@@ -38,93 +33,67 @@ function recentMonths(): Array<{ ref: string; label: string }> {
 
 function recentYears(): Array<{ ref: string; label: string }> {
   const y = new Date().getUTCFullYear();
-  return [y - 1, y - 2, y - 3].map((yr) => ({
-    ref: String(yr),
-    label: String(yr),
-  }));
+  return [y - 1, y - 2, y - 3].map((yr) => ({ ref: String(yr), label: String(yr) }));
 }
 
+const toggleBase =
+  "min-h-[44px] rounded-lg px-4 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kupfer";
+
+/**
+ * Monats- und Jahresrückblick. Öffnet eine druckbare Seite in einem neuen Tab;
+ * der Browser druckt sie oder sichert sie als PDF. Bewusst kein PDF vom
+ * Server: Chromium startet auf Vercel nicht verlässlich.
+ */
 export function RecapDownload({ slug }: Props) {
   const [period, setPeriod] = useState<Period>("month");
   const months = useMemo(recentMonths, []);
   const years = useMemo(recentYears, []);
-  const defaultRef = period === "month" ? months[0].ref : years[0].ref;
-  const [ref, setRef] = useState<string>(defaultRef);
-  const [pending, startTransition] = useTransition();
+  const [ref, setRef] = useState<string>(months[0]!.ref);
 
-  // Beim Wechsel des Periodentyps: Ref auf ersten Eintrag setzen
   function onPeriodChange(p: Period) {
     setPeriod(p);
-    setRef(p === "month" ? months[0].ref : years[0].ref);
-  }
-
-  function onDownload() {
-    startTransition(async () => {
-      const url = `/api/recap/${slug}?period=${period}&ref=${encodeURIComponent(ref)}`;
-      try {
-        const res = await fetch(url);
-        if (!res.ok) {
-          const msg = await res.text();
-          toast.error(`Rückblick fehlgeschlagen: ${msg.slice(0, 200)}`);
-          return;
-        }
-        const blob = await res.blob();
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = `kaffeekumpel-${slug}-${ref}.pdf`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(a.href);
-        toast.success("Rückblick heruntergeladen");
-      } catch (err) {
-        toast.error(
-          `Netzwerkfehler: ${err instanceof Error ? err.message : String(err)}`,
-        );
-      }
-    });
+    setRef(p === "month" ? months[0]!.ref : years[0]!.ref);
   }
 
   const options = period === "month" ? months : years;
+  const href = `/api/recap/${slug}?period=${period}&ref=${encodeURIComponent(ref)}&format=html`;
 
   return (
-    <Card>
-      <CardTitle>Monats-/Jahresrückblick</CardTitle>
-      <p className="mt-1 text-xs text-kaffee-700">
-        PDF mit Kennzahlen, Chart, Abrechnung und einem persönlichen
-        Kommentar pro Mitglied, formuliert von Claude.
+    <div className="rounded-2xl bg-papier p-4 shadow-sm">
+      <h2 className="font-display text-xl text-espresso">Rückblick</h2>
+      <p className="mt-1 text-sm text-roest">
+        Kennzahlen, Verlauf, Abrechnung und ein persönlicher Satz für jede Person. Zum Ansehen, Drucken oder als PDF
+        sichern.
       </p>
 
-      <div className="mt-3 flex flex-wrap gap-2">
-        <div className="inline-flex rounded-lg bg-kaffee-100 p-1">
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <div className="inline-flex rounded-xl bg-hafer p-1" role="group" aria-label="Zeitraum">
           <button
             type="button"
+            aria-pressed={period === "month"}
             onClick={() => onPeriodChange("month")}
-            className={`px-3 py-1 text-sm rounded-md transition ${
-              period === "month"
-                ? "bg-white text-kaffee-900 shadow-sm"
-                : "text-kaffee-700"
-            }`}
+            className={`${toggleBase} ${period === "month" ? "bg-papier text-espresso shadow-sm" : "text-roest"}`}
           >
             Monat
           </button>
           <button
             type="button"
+            aria-pressed={period === "year"}
             onClick={() => onPeriodChange("year")}
-            className={`px-3 py-1 text-sm rounded-md transition ${
-              period === "year"
-                ? "bg-white text-kaffee-900 shadow-sm"
-                : "text-kaffee-700"
-            }`}
+            className={`${toggleBase} ${period === "year" ? "bg-papier text-espresso shadow-sm" : "text-roest"}`}
           >
             Jahr
           </button>
         </div>
 
+        <label htmlFor="recap-ref" className="sr-only">
+          {period === "month" ? "Monat wählen" : "Jahr wählen"}
+        </label>
         <select
+          id="recap-ref"
           value={ref}
           onChange={(e) => setRef(e.target.value)}
-          className="px-3 py-1.5 text-sm rounded-lg bg-white border border-kaffee-200 text-kaffee-900"
+          className="min-h-[44px] rounded-xl border border-holz-400 bg-papier px-3 text-sm text-espresso focus:outline-none focus:ring-2 focus:ring-kupfer"
         >
           {options.map((o) => (
             <option key={o.ref} value={o.ref}>
@@ -133,21 +102,17 @@ export function RecapDownload({ slug }: Props) {
           ))}
         </select>
 
-        <Button
-          type="button"
-          variant="primary"
-          size="sm"
-          onClick={onDownload}
-          loading={pending}
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener"
+          className="inline-flex min-h-[44px] items-center rounded-xl bg-nuss px-4 text-sm font-semibold text-papier transition-colors hover:bg-roest focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kupfer"
         >
-          {pending ? "Generiere…" : "Rückblick als PDF"}
-        </Button>
+          Rückblick öffnen
+        </a>
       </div>
 
-      <p className="mt-2 text-[11px] text-kaffee-600">
-        Das Erstellen kann 10 bis 30 Sekunden dauern. Claude schreibt für jede Person
-        in eurer Gruppe einen eigenen Einzeiler.
-      </p>
-    </Card>
+      <p className="mt-2 text-xs text-roest">Öffnet in einem neuen Tab. Das Erstellen kann einige Sekunden dauern.</p>
+    </div>
   );
 }
