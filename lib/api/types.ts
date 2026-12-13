@@ -7,6 +7,9 @@
 
 import type { EventType, MemberBalance, Transfer } from "@/lib/settlement/calculate";
 import type { CleaningStatus } from "@/lib/cleaning";
+import type { ApiTask } from "@/lib/bounty/types";
+import type { LiveState } from "@/lib/live";
+import type { Tip } from "@/lib/tips";
 
 export interface GroupRow {
   id: string;
@@ -16,6 +19,15 @@ export interface GroupRow {
   currency: "EUR" | "CHF" | "USD" | "GBP";
   cleaning_interval_days: number;
   created_at: string;
+  // Relaunch 1.0: Spalten aus 20261213100100_putzboerse.sql. Fehlen sie noch
+  // (Migration nicht eingespielt), sind die Felder undefined.
+  bounty_enabled?: boolean | null;
+  machine_model?: string | null;
+  machine_price_cents?: number | null;
+  machine_lifetime_cups?: number | null;
+  beans_price_cents_per_kg?: number | null;
+  grams_per_cup?: number | null;
+  extras_cents_per_cup?: number | null;
 }
 
 export interface MemberRow {
@@ -39,6 +51,10 @@ export interface EventRow {
   cost_cents: number | null;
   note: string | null;
   created_at: string;
+  /** Putzbörse: erledigte Aufgabe (null bei freien Events). */
+  task_id: string | null;
+  /** Putzbörse: Dankeschön in Cents (null bei freien Events). */
+  reward_cents: number | null;
 }
 
 export interface ProductRow {
@@ -55,20 +71,41 @@ export interface PublicMember {
   role: "admin" | "member";
 }
 
+/** `group`-Block des Snapshots; auch Antwort von PATCH …/settings. */
+export interface GroupBlock {
+  slug: string;
+  name: string;
+  coffee_price_cents: number;
+  currency: GroupRow["currency"];
+  cleaning_interval_days: number;
+  bounty_enabled: boolean;
+  machine_model: string | null;
+  // Additiv zu SPEC 3: Kostenrechner-Einstellungen (null = nicht gesetzt).
+  machine_price_cents: number | null;
+  machine_lifetime_cups: number | null;
+  beans_price_cents_per_kg: number | null;
+  grams_per_cup: number | null;
+  extras_cents_per_cup: number | null;
+}
+
+export interface Hero {
+  member_id: string;
+  name: string;
+  tasks_done_30d: number;
+}
+
 export interface GroupSnapshot {
-  group: {
-    slug: string;
-    name: string;
-    coffee_price_cents: number;
-    currency: GroupRow["currency"];
-    cleaning_interval_days: number;
-  };
-  me: { member_id: string; name: string };
+  group: GroupBlock;
+  me: { member_id: string; name: string; role: "admin" | "member" };
   members: PublicMember[];
   events: EventRow[];
   products: ProductRow[];
   balances: MemberBalance[];
   cleaning: CleaningStatus;
+  tasks: ApiTask[];
+  live: LiveState;
+  heroes: Hero[];
+  tips: Tip[];
 }
 
 export interface SettlementTransfer extends Transfer {

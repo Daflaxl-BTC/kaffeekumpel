@@ -198,7 +198,8 @@ export async function buildRecapInput(opts: BuildRecapOpts): Promise<RecapInput>
       .order("created_at", { ascending: true }),
     sb
       .from("events")
-      .select("id, member_id, type, cost_cents, created_at")
+      // "*" statt Spaltenliste: reward_cents existiert erst nach der Relaunch-Migration.
+      .select("*")
       .eq("group_id", group.id)
       .gte("created_at", from.toISOString())
       .lt("created_at", to.toISOString())
@@ -297,6 +298,7 @@ export async function buildRecapInput(opts: BuildRecapOpts): Promise<RecapInput>
       member_id: e.member_id,
       type: e.type,
       cost_cents: e.cost_cents,
+      reward_cents: (e as { reward_cents?: number | null }).reward_cents ?? null,
     })),
     group.coffee_price_cents,
     memberList.map((m) => m.id),

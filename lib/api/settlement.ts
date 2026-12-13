@@ -8,7 +8,8 @@ import { computeSettlement } from "@/lib/settlement/calculate";
 import { buildPaypalMeLink } from "@/lib/settlement/paypal";
 import type { SessionPayload } from "@/lib/auth/session";
 import { ApiError } from "@/lib/api/http";
-import type { GroupRow, MemberRow, EventRow, SettlementSnapshot } from "@/lib/api/types";
+import { loadEventsAfter } from "@/lib/api/events-load";
+import type { GroupRow, MemberRow, SettlementSnapshot } from "@/lib/api/types";
 
 async function loadGroupAndPeriod(slug: string) {
   const sb = supabaseService();
@@ -36,16 +37,21 @@ async function loadGroupAndPeriod(slug: string) {
 export async function getSettlementSnapshot(session: SessionPayload): Promise<SettlementSnapshot> {
   const { sb, group, coveredFrom } = await loadGroupAndPeriod(session.slug);
 
-  const [{ data: members }, { data: events }] = await Promise.all([
+  const [{ data: members }, loaded] = await Promise.all([
     sb.from("members").select("*").eq("group_id", group.id).eq("active", true),
-    sb.from("events").select("*").eq("group_id", group.id).gt("created_at", coveredFrom.toISOString()),
+    loadEventsAfter(sb, group.id, coveredFrom.toISOString()),
   ]);
 
   const memberList = (members ?? []) as MemberRow[];
-  const eventList = (events ?? []) as EventRow[];
+  const eventList = loaded.events;
 
   const { balances, transfers } = computeSettlement(
-    eventList.map((e) => ({ member_id: e.member_id, type: e.type, cost_cents: e.cost_cents })),
+    eventList.map((e) => ({
+      member_id: e.member_id,
+      type: e.type,
+      cost_cents: e.cost_cents,
+      reward_cents: e.reward_cents,
+    })),
     group.coffee_price_cents,
     memberList.map((m) => m.id),
   );
@@ -81,21 +87,21 @@ export async function finalizeSettlementCore(session: SessionPayload): Promise<{
 
   const coveredTo = new Date();
 
-  const [{ data: members }, { data: events }] = await Promise.all([
+  const [{ data: members }, loaded] = await Promise.all([
     sb.from("members").select("id").eq("group_id", group.id),
-    sb
-      .from("events")
-      .select("member_id, type, cost_cents")
-      .eq("group_id", group.id)
-      .gt("created_at", coveredFrom.toISOString())
-      .lte("created_at", coveredTo.toISOString()),
+    loadEventsAfter(sb, group.id, coveredFrom.toISOString(), coveredTo.toISOString()),
   ]);
+  if (loaded.truncated) {
+    // Lieber gar nicht abrechnen als mit abgeschnittenen Daten falsche Schulden erzeugen.
+    throw new ApiError(500, "too_many_events", "Zu viele Buchungen für eine Abrechnung. Bitte melde dich beim Support.");
+  }
 
   const memberIds = ((members ?? []) as { id: string }[]).map((m) => m.id);
-  const eventList = ((events ?? []) as Pick<EventRow, "member_id" | "type" | "cost_cents">[]).map((e) => ({
+  const eventList = loaded.events.map((e) => ({
     member_id: e.member_id,
     type: e.type,
     cost_cents: e.cost_cents,
+    reward_cents: e.reward_cents,
   }));
 
   const { transfers } = computeSettlement(eventList, group.coffee_price_cents, memberIds);

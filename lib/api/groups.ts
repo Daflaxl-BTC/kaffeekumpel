@@ -11,8 +11,20 @@ import { computeCleaningStatus } from "@/lib/cleaning";
 import { computeSettlement } from "@/lib/settlement/calculate";
 import type { SessionPayload } from "@/lib/auth/session";
 import { ApiError } from "@/lib/api/http";
+import { loadGroup, toGroupBlock } from "@/lib/api/context";
+import { loadEventsAfter, normalizeEvent } from "@/lib/api/events-load";
+import { initBountyForNewGroup } from "@/lib/bounty/seed";
+import { listTasks } from "@/lib/bounty/store";
+import { presentTasks } from "@/lib/bounty/present";
+import { computeHeroes, isChoreEvent, DAY_MS, KONTO_WINDOW_DAYS } from "@/lib/bounty/logic";
+import { computeLive } from "@/lib/live";
+import { forecastBeans, type BeanForecast } from "@/lib/insights/forecast";
+import { planCoffeeTimes, type CoffeePlan } from "@/lib/insights/planner";
+import { getDailyImpulse, type ImpulseFacts } from "@/lib/ai/impulse";
+import { berlinDay } from "@/lib/ai/model";
+import { getPublicRecommendations } from "@/lib/affiliate";
+import { buildTips } from "@/lib/tips";
 import type {
-  GroupRow,
   MemberRow,
   EventRow,
   ProductRow,
@@ -63,6 +75,10 @@ export async function createGroupCore(input: CreateGroupInput): Promise<SessionP
   if (memberErr || !member) {
     throw new ApiError(500, "member_create_failed", memberErr?.message ?? "Mitglied konnte nicht angelegt werden");
   }
+
+  // Neue Kassen starten mit Putzbörse (SPEC 2.1, Punkt 7). Wirft nie: Fehlen
+  // die Migrationen noch, bleibt die Kasse ohne Putzbörse.
+  await initBountyForNewGroup(groupId);
 
   return { group_id: groupId, slug, member_id: member.id, name: member.name };
 }
@@ -131,48 +147,169 @@ export async function listPublicMembers(slug: string): Promise<{ name: string; m
   };
 }
 
-/** Voller Lesezustand einer Gruppe — spiegelt app/g/[slug]/page.tsx. */
-export async function getGroupSnapshot(session: SessionPayload): Promise<GroupSnapshot> {
-  const sb = supabaseService();
-  const { data: groupRaw } = await sb.from("groups").select("*").eq("slug", session.slug).single();
-  if (!groupRaw) throw new ApiError(404, "group_not_found", "Gruppe nicht gefunden");
-  const group = groupRaw as GroupRow;
+/** Basisadresse für absolute Links in API-Antworten. */
+export function appBaseUrl(env: Record<string, string | undefined> = process.env): string {
+  const v = env.NEXT_PUBLIC_APP_URL?.trim();
+  return v && /^https?:\/\//.test(v) ? v.replace(/\/+$/, "") : "https://kaffeekumpel.eu";
+}
 
-  const [{ data: members }, { data: events }, { data: products }] = await Promise.all([
+export interface GroupState {
+  snapshot: GroupSnapshot;
+  /** Interne ID (nicht Teil des API-Vertrags), z. B. für den Realtime-Kanal. */
+  group_id: string;
+  /** Aktive Mitglieder mit allen Spalten (nur serverseitig verwenden). */
+  members: MemberRow[];
+  forecast: BeanForecast | null;
+  plan: CoffeePlan;
+  /** Beginn des laufenden Abrechnungszeitraums. */
+  covered_from: string;
+  /** true, wenn nicht alle Events des Zeitraums geladen werden konnten. */
+  events_truncated: boolean;
+}
+
+export interface GroupStateOptions {
+  now?: Date;
+  /** Nachgelagerte Arbeit (in Next.js: `after`). Ohne Angabe gibt es keinen Modellaufruf. */
+  schedule?: (job: () => Promise<void>) => void;
+}
+
+/**
+ * Voller Lesezustand einer Kasse: Stammdaten, Salden des laufenden
+ * Abrechnungszeitraums, Putzbörse, Live-Lage, Kaffeehelden und Tipps.
+ * Geteilt von der Web-Kassenansicht und GET /api/v1/groups/:slug.
+ */
+export async function loadGroupState(session: SessionPayload, opts: GroupStateOptions = {}): Promise<GroupState> {
+  const now = opts.now ?? new Date();
+  const sb = supabaseService();
+  const group = await loadGroup(session.slug);
+  const bountyEnabled = group.bounty_enabled === true;
+  const windowStart = new Date(now.getTime() - KONTO_WINDOW_DAYS * DAY_MS).toISOString();
+
+  const [membersRes, productsRes, recentRes, lastSettlementRes, windowEvents, taskRows] = await Promise.all([
     sb.from("members").select("*").eq("group_id", group.id).eq("active", true).order("created_at", { ascending: true }),
-    sb.from("events").select("*").eq("group_id", group.id).order("created_at", { ascending: false }).limit(30),
     sb.from("products").select("*").eq("group_id", group.id).order("name"),
+    sb.from("events").select("*").eq("group_id", group.id).order("created_at", { ascending: false }).limit(30),
+    sb
+      .from("settlements")
+      .select("covered_to")
+      .eq("group_id", group.id)
+      .order("finalized_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    loadEventsAfter(sb, group.id, windowStart),
+    bountyEnabled ? listTasks(group.id) : Promise.resolve(null),
   ]);
 
-  const memberList = (members ?? []) as MemberRow[];
-  const eventList = (events ?? []) as EventRow[];
-  const productList = (products ?? []) as ProductRow[];
+  const memberList = (membersRes.data ?? []) as MemberRow[];
+  const productList = (productsRes.data ?? []) as ProductRow[];
+  const recentEvents = ((recentRes.data ?? []) as EventRow[]).map(normalizeEvent);
+
+  const coveredFrom = lastSettlementRes.data?.covered_to
+    ? new Date(lastSettlementRes.data.covered_to as string).toISOString()
+    : new Date(group.created_at).toISOString();
+
+  // Reicht der Abrechnungszeitraum weiter zurück als das 90-Tage-Fenster, den Rest nachladen.
+  let allEvents = windowEvents.events;
+  let truncated = windowEvents.truncated;
+  if (coveredFrom < windowStart && !truncated) {
+    const older = await loadEventsAfter(sb, group.id, coveredFrom, windowStart);
+    allEvents = [...allEvents, ...older.events];
+    truncated = older.truncated;
+  }
 
   const cleaning = computeCleaningStatus(
     memberList,
-    eventList.filter((e) => e.type === "cleaning"),
+    allEvents.filter((e) => e.type === "cleaning"),
     group.cleaning_interval_days,
+    now,
   );
 
+  const coveredFromMs = Date.parse(coveredFrom);
   const { balances } = computeSettlement(
-    eventList.map((e) => ({ member_id: e.member_id, type: e.type, cost_cents: e.cost_cents })),
+    allEvents
+      .filter((e) => Date.parse(e.created_at) > coveredFromMs)
+      .map((e) => ({ member_id: e.member_id, type: e.type, cost_cents: e.cost_cents, reward_cents: e.reward_cents })),
     group.coffee_price_cents,
     memberList.map((m) => m.id),
   );
 
-  return {
-    group: {
-      slug: group.slug,
-      name: group.name,
-      coffee_price_cents: group.coffee_price_cents,
-      currency: group.currency,
-      cleaning_interval_days: group.cleaning_interval_days,
-    },
-    me: { member_id: session.member_id, name: session.name },
-    members: memberList.map((m) => ({ id: m.id, name: m.name, role: m.role })),
-    events: eventList,
+  const names = new Map(memberList.map((m) => [m.id, m.name]));
+  const choreEvents = allEvents.filter(isChoreEvent);
+  const tasks =
+    bountyEnabled && taskRows ? presentTasks(taskRows, memberList, choreEvents, group.coffee_price_cents, now) : [];
+  const live = computeLive(allEvents, names, now);
+  const heroes = bountyEnabled
+    ? computeHeroes(memberList, choreEvents, now).map((h) => ({ ...h, name: names.get(h.member_id) ?? "?" }))
+    : [];
+
+  const forecast = forecastBeans({
+    events: allEvents,
     products: productList,
-    balances,
-    cleaning,
+    grams_per_cup: group.grams_per_cup,
+    beans_price_cents_per_kg: group.beans_price_cents_per_kg,
+    now,
+  });
+  const plan = planCoffeeTimes(allEvents, now);
+
+  let impulse: string | null = null;
+  if (opts.schedule && allEvents.length > 0) {
+    const today = berlinDay(now);
+    const weekAgo = now.getTime() - 7 * DAY_MS;
+    let coffeesToday = 0;
+    let coffees7d = 0;
+    for (const e of allEvents) {
+      if (e.type !== "coffee") continue;
+      const t = Date.parse(e.created_at);
+      if (t > weekAgo) coffees7d += 1;
+      if (berlinDay(new Date(t)) === today) coffeesToday += 1;
+    }
+    const facts: ImpulseFacts = {
+      coffees_today: coffeesToday,
+      coffees_7d: coffees7d,
+      active_members: memberList.length,
+      open_tasks: tasks.filter((t) => t.state === "open" || t.state === "assigned").length,
+      beans_days_left: forecast.days_left,
+      weekday: ((now.getUTCDay() + 6) % 7) + 1,
+    };
+    impulse = await getDailyImpulse(group.id, facts, now, opts.schedule);
+  }
+
+  const tips = buildTips({
+    appUrl: appBaseUrl(),
+    slug: group.slug,
+    tasks,
+    forecast,
+    bestSlot: plan.best,
+    impulse,
+    recommendations: getPublicRecommendations(),
+  });
+
+  const me = memberList.find((m) => m.id === session.member_id);
+
+  return {
+    group_id: group.id,
+    members: memberList,
+    forecast,
+    plan,
+    covered_from: coveredFrom,
+    events_truncated: truncated,
+    snapshot: {
+      group: toGroupBlock(group),
+      me: { member_id: session.member_id, name: me?.name ?? session.name, role: me?.role === "admin" ? "admin" : "member" },
+      members: memberList.map((m) => ({ id: m.id, name: m.name, role: m.role })),
+      events: recentEvents,
+      products: productList,
+      balances,
+      cleaning,
+      tasks,
+      live,
+      heroes,
+      tips,
+    },
   };
+}
+
+/** GET /api/v1/groups/:slug */
+export async function getGroupSnapshot(session: SessionPayload, opts: GroupStateOptions = {}): Promise<GroupSnapshot> {
+  return (await loadGroupState(session, opts)).snapshot;
 }

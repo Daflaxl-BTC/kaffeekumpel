@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { requireSession, jsonOk, jsonError } from "@/lib/api/http";
 import { getGroupSnapshot } from "@/lib/api/groups";
 
@@ -8,7 +9,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   try {
     const { slug } = await params;
     const session = await requireSession(req, slug);
-    const snapshot = await getGroupSnapshot(session);
+    const snapshot = await getGroupSnapshot(session, { schedule: (job) => after(job) });
     return jsonOk(snapshot);
   } catch (err) {
     return jsonError(err);

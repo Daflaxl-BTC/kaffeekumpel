@@ -60,7 +60,9 @@ create table if not exists public.tasks (
   claimed_until          timestamptz,
   claimed_reward_cups    integer     check (claimed_reward_cups is null or claimed_reward_cups between 0 and 50),
   created_at             timestamptz not null default now(),
-  check (max_cups >= base_cups)
+  check (max_cups >= base_cups),
+  -- Titel je Kasse eindeutig: macht das Anlegen der Standardaufgaben idempotent.
+  unique (group_id, title)
 );
 create index if not exists tasks_group_idx on public.tasks (group_id);
 create index if not exists tasks_last_done_by_idx on public.tasks (last_done_by_member_id);
