@@ -41,7 +41,7 @@ export function ProfileForm({
           email: email.trim(),
           paypalHandle: paypal.trim(),
         });
-        toast.success("Gespeichert ☕");
+        toast.success("Gespeichert");
         setJustSaved(true);
         setTimeout(() => setJustSaved(false), 2000);
       } catch (err) {
@@ -53,7 +53,7 @@ export function ProfileForm({
   return (
     <form
       onSubmit={onSubmit}
-      className="space-y-5 bg-white rounded-2xl p-6 border border-kaffee-100 shadow-sm"
+      className="space-y-5 bg-papier rounded-2xl p-6  shadow-warm-sm"
     >
       <Field label="Name">
         <input
@@ -62,7 +62,7 @@ export function ProfileForm({
           onChange={(e) => setName(e.target.value)}
           required
           maxLength={50}
-          className="w-full rounded-xl border border-kaffee-100 bg-white px-4 py-3 focus:outline-none focus:border-kaffee-500 focus:ring-2 focus:ring-kaffee-500/20 transition-colors"
+          className="w-full rounded-xl bg-crema shadow-[inset_0_1px_2px_rgba(91,58,30,0.18),inset_0_0_0_1px_rgba(166,124,82,0.22)] px-4 py-3 focus:outline-none focus:border-nuss focus:ring-2 focus:ring-nuss/25 transition-colors"
         />
       </Field>
 
@@ -70,7 +70,7 @@ export function ProfileForm({
         label={
           <>
             E-Mail{" "}
-            <span className="text-kaffee-700 font-normal">(optional)</span>
+            <span className="text-roest font-normal">(optional)</span>
           </>
         }
       >
@@ -81,7 +81,7 @@ export function ProfileForm({
           onChange={(e) => setEmail(e.target.value)}
           maxLength={200}
           placeholder="für Monatsabrechnungen später"
-          className="w-full rounded-xl border border-kaffee-100 bg-white px-4 py-3 focus:outline-none focus:border-kaffee-500 focus:ring-2 focus:ring-kaffee-500/20 transition-colors"
+          className="w-full rounded-xl bg-crema shadow-[inset_0_1px_2px_rgba(91,58,30,0.18),inset_0_0_0_1px_rgba(166,124,82,0.22)] px-4 py-3 focus:outline-none focus:border-nuss focus:ring-2 focus:ring-nuss/25 transition-colors"
         />
       </Field>
 
@@ -92,10 +92,10 @@ export function ProfileForm({
           onChange={(e) => setPaypal(e.target.value)}
           maxLength={40}
           placeholder="felixbredl (ohne @)"
-          className="w-full rounded-xl border border-kaffee-100 bg-white px-4 py-3 focus:outline-none focus:border-kaffee-500 focus:ring-2 focus:ring-kaffee-500/20 transition-colors"
+          className="w-full rounded-xl bg-crema shadow-[inset_0_1px_2px_rgba(91,58,30,0.18),inset_0_0_0_1px_rgba(166,124,82,0.22)] px-4 py-3 focus:outline-none focus:border-nuss focus:ring-2 focus:ring-nuss/25 transition-colors"
         />
-        <p className="mt-1.5 text-xs text-kaffee-800">
-          Ohne @, nur der Teil nach paypal.me/ — nötig damit andere dir
+        <p className="mt-1.5 text-xs text-roest">
+          Ohne @, nur der Teil nach paypal.me/. Nötig, damit andere dir
           direkt was überweisen können.
         </p>
       </Field>
@@ -133,7 +133,7 @@ function Field({
 }) {
   return (
     <div>
-      <label className="block text-sm font-medium text-kaffee-900 mb-1">
+      <label className="block text-sm font-medium text-espresso mb-1">
         {label}
       </label>
       {children}

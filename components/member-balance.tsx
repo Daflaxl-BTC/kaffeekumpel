@@ -20,16 +20,16 @@ export function MemberBalance({ members, balances, currency }: Props) {
         return (
           <li
             key={m.id}
-            className="flex items-center justify-between bg-white rounded-xl px-3 py-2 border border-kaffee-100"
+            className="flex items-center justify-between bg-papier rounded-xl px-3 py-2 "
           >
-            <span className="text-sm text-kaffee-900 font-medium">{m.name}</span>
+            <span className="text-sm text-espresso font-medium">{m.name}</span>
             <span
               className={`text-sm tabular-nums font-semibold rounded-md px-2 py-0.5 ${
                 zero
-                  ? "text-kaffee-700 bg-kaffee-50"
+                  ? "text-roest bg-hafer"
                   : positive
-                    ? "text-leaf-dark bg-leaf-light/15"
-                    : "text-red-800 bg-red-50"
+                    ? "text-[#35502F] bg-[#DFE8DC]"
+                    : "text-[#7E2F1E] bg-[#F4D9D2]"
               }`}
             >
               {zero

@@ -4,10 +4,14 @@ import { JoinForm } from "./join-form";
 
 export default async function JoinPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ tap?: string }>;
 }) {
   const { slug } = await params;
+  // Vom Schild gekommen (/n/<code> → ?tap=1): nach dem Beitritt zurück zum großen Kaffee-Knopf.
+  const tap = (await searchParams).tap === "1";
   const sb = supabaseService();
 
   const { data: group } = await sb
@@ -26,16 +30,16 @@ export default async function JoinPage({
 
   return (
     <main className="min-h-screen px-6 py-12 max-w-md mx-auto">
-      <h1 className="text-3xl font-bold text-kaffee-900 mb-1">
+      <h1 className="font-display text-3xl font-semibold leading-tight text-espresso mb-1">
         Willkommen bei<br />
-        <span className="text-kaffee-700">{group.name}</span>
+        <span className="text-roest">{group.name}</span>
       </h1>
-      <p className="text-kaffee-700 mb-6">
-        Wer bist du? Das merken wir uns auf diesem Gerät — du musst dich nicht
+      <p className="text-roest mb-6">
+        Wer bist du? Das merken wir uns auf diesem Gerät, du musst dich nicht
         registrieren.
       </p>
 
-      <JoinForm slug={slug} members={members ?? []} />
+      <JoinForm slug={slug} members={members ?? []} tap={tap} />
     </main>
   );
 }

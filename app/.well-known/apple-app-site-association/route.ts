@@ -7,7 +7,8 @@
  * BundleID = das der iOS-App (z.B. eu.kaffeekumpel.app). Über Env setzbar,
  * damit die echte TeamID nicht im Repo landet; Fallback ist ein Platzhalter.
  *
- * Pfade `/g/*` = Gruppenansicht (NFC-Tag/QR-Ziel) öffnet die App statt Safari.
+ * Pfade `/g/*` = Gruppenansicht (QR-Ziel) und `/n/*` = feste Adresse der
+ * NFC-/QR-Schilder (SPEC 2.2) öffnen die App statt Safari.
  */
 
 export const runtime = "nodejs";
@@ -23,7 +24,7 @@ export function GET() {
       details: [
         {
           appID,
-          paths: ["/g/*"],
+          paths: ["/g/*", "/n/*"],
         },
       ],
     },

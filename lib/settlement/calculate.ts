@@ -5,6 +5,9 @@
  *      - Wer eingekauft hat (purchase): +cost_cents
  *      - cleaning, refill: kostenneutral (affect nichts an den Schulden;
  *        refill nur dann mit Kosten wenn cost_cents gesetzt ist — dann wie purchase)
+ *      - Putzbörse: reward_cents > 0 (Dankeschön für eine erledigte Aufgabe) wird
+ *        der Person gutgeschrieben wie ein Einkauf — die Kasse bezahlt.
+ *      - round (Kaffeerunde ausrufen): kostenneutral.
  *
  *   2) Greedy-Minimierung: größter Schuldner zahlt dem größten Gläubiger,
  *      bis alle ausgeglichen sind. Resultiert in höchstens (n-1) Überweisungen
@@ -13,12 +16,14 @@
  *   3) Alle Beträge in ganzen Cents → rundungssicher.
  */
 
-export type EventType = "coffee" | "cleaning" | "refill" | "purchase";
+export type EventType = "coffee" | "cleaning" | "refill" | "purchase" | "round";
 
 export interface SettlementEvent {
   member_id: string;
   type: EventType;
   cost_cents?: number | null;
+  /** Putzbörse: Dankeschön in Cents, das die Kasse der Person gutschreibt. */
+  reward_cents?: number | null;
 }
 
 export interface MemberBalance {
@@ -48,14 +53,20 @@ export function calculateBalances(
   for (const id of memberIds) balances.set(id, 0);
 
   for (const e of events) {
-    const current = balances.get(e.member_id) ?? 0;
+    if (e.type === "round") continue; // kostenneutral, zählt nirgends
+    const before = balances.get(e.member_id) ?? 0;
+    let current = before;
     if (e.type === "coffee") {
-      balances.set(e.member_id, current - coffeePriceCents);
+      current -= coffeePriceCents;
     } else if (e.type === "purchase" || (e.type === "refill" && e.cost_cents)) {
       const cost = e.cost_cents ?? 0;
-      if (cost > 0) balances.set(e.member_id, current + cost);
+      if (cost > 0) current += cost;
     }
-    // cleaning + cost-less refill sind kostenneutral
+    // cleaning + cost-less refill sind kostenneutral, solange kein Dankeschön dranhängt.
+    // Kaffee-Events tragen nie ein Dankeschön; ein Wert dort wird ignoriert.
+    const reward = e.type === "coffee" ? 0 : (e.reward_cents ?? 0);
+    if (Number.isInteger(reward) && reward > 0) current += reward;
+    if (current !== before) balances.set(e.member_id, current);
   }
 
   return [...balances.entries()].map(([member_id, balance_cents]) => ({

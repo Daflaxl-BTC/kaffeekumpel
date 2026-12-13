@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Coffee, Sparkles, Milk, Loader2, Check } from "lucide-react";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { CoffeeButton } from "@/components/brand/coffee-button";
 import { tapEvent } from "@/app/g/[slug]/actions";
 import { formatEuro } from "@/lib/utils";
 
@@ -11,11 +12,24 @@ interface Props {
   memberId: string;
   coffeePriceCents: number;
   currency: string;
+  /** Mit Putzbörse entfällt der freie "Geputzt"-Knopf, erledigt wird dort. */
+  bountyEnabled?: boolean;
+  /**
+   * Den großen Kaffee-Knopf zeigen (Standard true). false, wenn direkt darüber
+   * schon der Knopf für den Schild-Tipp steht (TapHero), damit er nicht doppelt erscheint.
+   */
+  showCoffee?: boolean;
 }
 
 type TapType = "coffee" | "cleaning" | "refill";
 
-export function EventButtons({ slug, coffeePriceCents, currency }: Props) {
+const SUCCESS_TEXT: Record<TapType, string> = {
+  coffee: "Kaffee eingetragen",
+  cleaning: "Geputzt. Danke dir!",
+  refill: "Aufgefüllt. Danke dir!",
+};
+
+export function EventButtons({ slug, coffeePriceCents, currency, bountyEnabled = false, showCoffee = true }: Props) {
   const [pending, startTransition] = useTransition();
   const [activeTap, setActiveTap] = useState<TapType | null>(null);
   const [justDone, setJustDone] = useState<TapType | null>(null);
@@ -23,114 +37,78 @@ export function EventButtons({ slug, coffeePriceCents, currency }: Props) {
   const tap = (type: TapType) => {
     if (pending) return;
     setActiveTap(type);
+    // Sofortige Rückmeldung (optimistisch); bei Fehler wird sie zurückgenommen.
+    setJustDone(type);
     startTransition(async () => {
       try {
         await tapEvent({ slug, type });
-        if (type === "coffee") toast.success("☕ gebucht");
-        if (type === "cleaning")
-          toast.success("🧹 geputzt — du bist ein Schatz");
-        if (type === "refill") toast.success("🥛 aufgefüllt");
-        setJustDone(type);
-        setTimeout(() => setJustDone((prev) => (prev === type ? null : prev)), 1400);
-      } catch (e) {
-        toast.error(e instanceof Error ? e.message : "Fehler");
+        toast.success(SUCCESS_TEXT[type]);
+        setTimeout(() => setJustDone((prev) => (prev === type ? null : prev)), 1600);
+      } catch {
+        setJustDone(null);
+        toast.error("Das hat nicht geklappt. Bitte tipp noch einmal.");
       } finally {
         setActiveTap(null);
       }
     });
   };
 
-  return (
-    <div className="grid grid-cols-2 gap-3">
-      <TapButton
-        onClick={() => tap("coffee")}
-        disabled={pending}
-        loading={activeTap === "coffee"}
-        success={justDone === "coffee"}
-        icon={<Coffee className="w-6 h-6" />}
-        title="Kaffee"
-        subtitle={formatEuro(coffeePriceCents, currency)}
-        tint="bg-kaffee-700 text-white hover:bg-kaffee-900"
-      />
-      <TapButton
-        onClick={() => tap("cleaning")}
-        disabled={pending}
-        loading={activeTap === "cleaning"}
-        success={justDone === "cleaning"}
-        icon={<Sparkles className="w-6 h-6" />}
-        title="Geputzt"
-        subtitle="setzt Rotation"
-        tint="bg-leaf text-white hover:bg-leaf-dark"
-      />
-      <TapButton
-        onClick={() => tap("refill")}
-        disabled={pending}
-        loading={activeTap === "refill"}
-        success={justDone === "refill"}
-        icon={<Milk className="w-6 h-6" />}
-        title="Nachgefüllt"
-        subtitle="Milch / Filter"
-        tint="bg-kaffee-500 text-white hover:bg-kaffee-600"
-      />
-      <a
-        href={`/api/qr/${slug}?format=png`}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="flex flex-col items-center justify-center gap-1 rounded-2xl bg-kaffee-100 text-kaffee-900 border-2 border-dashed border-kaffee-300 px-4 py-6 hover:bg-kaffee-200 hover:border-kaffee-500 transition-all"
-      >
-        <span className="text-xs font-medium text-kaffee-700">QR-Code</span>
-        <span className="text-base font-semibold">zum Schild</span>
-      </a>
-    </div>
-  );
-}
+  const coffeeBusy = pending && activeTap === "coffee";
+  const secondary = "min-h-[52px] w-full";
 
-function TapButton({
-  onClick,
-  disabled,
-  loading,
-  success,
-  icon,
-  title,
-  subtitle,
-  tint,
-}: {
-  onClick: () => void;
-  disabled?: boolean;
-  loading?: boolean;
-  success?: boolean;
-  icon: React.ReactNode;
-  title: string;
-  subtitle: string;
-  tint: string;
-}) {
   return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      aria-busy={loading || undefined}
-      className={`relative overflow-hidden flex flex-col items-center justify-center gap-1 rounded-2xl px-4 py-6 transition-all duration-150 active:scale-[0.96] disabled:opacity-60 disabled:cursor-not-allowed ${tint} ${
-        loading ? "ring-4 ring-white/50" : ""
-      } ${success ? "ring-4 ring-white/70" : ""}`}
-    >
-      {/* Success-Pulse-Overlay */}
-      {success && (
-        <span
-          aria-hidden="true"
-          className="absolute inset-0 bg-white/25 animate-tap-pulse pointer-events-none"
-        />
+    <div>
+      {showCoffee && (
+        <>
+          {/* Der Kaffee-Knopf: Tasse von oben, beim Tipp steigt Dampf auf. Oben Luft für den Dampf. */}
+          <div className="flex justify-center pb-2 pt-14">
+            <CoffeeButton
+              onTap={() => tap("coffee")}
+              pending={coffeeBusy}
+              disabled={pending && !coffeeBusy}
+              label="Kaffee"
+              priceLabel={justDone === "coffee" ? "eingetragen" : formatEuro(coffeePriceCents, currency)}
+              ariaLabel={`Kaffee eintragen, ${formatEuro(coffeePriceCents, currency)}`}
+            />
+          </div>
+          <p className="mt-3 text-center text-sm text-roest" aria-live="polite">
+            {justDone === "coffee" ? "Notiert. Lass ihn dir schmecken." : "Ein Tipp je Tasse."}
+          </p>
+        </>
       )}
-      <div className="relative w-6 h-6 flex items-center justify-center">
-        {loading ? (
-          <Loader2 className="w-6 h-6 animate-spin" />
-        ) : success ? (
-          <Check className="w-6 h-6" strokeWidth={3} />
-        ) : (
-          icon
+
+      <div className={`mt-5 grid gap-2 ${bountyEnabled ? "grid-cols-2" : "grid-cols-3"}`}>
+        {!bountyEnabled && (
+          <Button
+            variant="secondary"
+            size="md"
+            className={secondary}
+            onClick={() => tap("cleaning")}
+            disabled={pending}
+            loading={activeTap === "cleaning"}
+          >
+            {justDone === "cleaning" ? "Danke dir" : "Geputzt"}
+          </Button>
         )}
+        <Button
+          variant="secondary"
+          size="md"
+          className={secondary}
+          onClick={() => tap("refill")}
+          disabled={pending}
+          loading={activeTap === "refill"}
+        >
+          {justDone === "refill" ? "Danke dir" : "Nachgefüllt"}
+        </Button>
+        <a
+          href={`/api/qr/${slug}?format=png`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-[52px] w-full items-center justify-center rounded-xl bg-hafer px-4 text-base font-semibold text-espresso shadow-[inset_0_0_0_1px_rgba(166,124,82,0.28)] transition-colors hover:bg-holz-200"
+        >
+          QR-Code
+        </a>
       </div>
-      <span className="relative text-base font-semibold">{title}</span>
-      <span className="relative text-xs opacity-80">{subtitle}</span>
-    </button>
+    </div>
   );
 }

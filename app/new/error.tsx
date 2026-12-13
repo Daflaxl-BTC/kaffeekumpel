@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 
 export default function NewGroupError({
@@ -12,36 +13,24 @@ export default function NewGroupError({
   const isKeyInvalid = error.message === "SUPABASE_KEY_INVALID";
 
   return (
-    <main className="min-h-screen px-6 py-12 max-w-md mx-auto">
-      <a
-        href="/"
-        className="text-sm text-kaffee-700 hover:underline inline-block mb-4"
-      >
-        ← zurück
-      </a>
-      <div className="bg-white/80 rounded-2xl p-6 border border-kaffee-100">
-        <h1 className="text-2xl font-bold text-kaffee-900 mb-3">
-          Das hat gerade nicht geklappt.
-        </h1>
+    <main className="mx-auto min-h-screen max-w-md px-6 py-12">
+      <Link href="/" className="kk-link inline-flex min-h-[44px] items-center text-[0.9375rem]">
+        Zur Startseite
+      </Link>
+      <div className="mt-4 rounded-4xl bg-papier p-7 shadow-warm">
+        <h1 className="kk-h3 text-espresso">Das hat gerade nicht geklappt.</h1>
         {isKeyInvalid ? (
-          <p className="text-kaffee-700 mb-6">
-            Die Verbindung zur Datenbank ist aktuell nicht konfiguriert.
-            Der Betreiber wurde benachrichtigt — versuch's in ein paar
-            Minuten nochmal.
+          <p className="mt-3 leading-relaxed text-roest">
+            Die Datenbank ist im Moment nicht erreichbar. Versuch es in ein paar Minuten noch einmal.
           </p>
         ) : (
-          <p className="text-kaffee-700 mb-6">
-            Wir konnten deine Gruppe nicht anlegen. Probier es nochmal —
-            und wenn's weiter hakt, schreib uns kurz.
+          <p className="mt-3 leading-relaxed text-roest">
+            Wir konnten deine Kasse nicht anlegen. Versuch es noch einmal. Wenn es weiter hakt, schreib uns kurz.
           </p>
         )}
-        {error.digest && (
-          <p className="text-xs text-kaffee-700/60 mb-4 font-mono">
-            Ref: {error.digest}
-          </p>
-        )}
-        <Button onClick={reset} size="lg" className="w-full">
-          Nochmal versuchen
+        {error.digest && <p className="mt-3 text-sm text-roest kk-tabular">Referenz: {error.digest}</p>}
+        <Button onClick={reset} variant="accent" size="lg" className="mt-6 w-full">
+          Noch einmal versuchen
         </Button>
       </div>
     </main>

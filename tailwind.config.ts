@@ -21,6 +21,18 @@ const config: Config = {
           800: "#3A2618",
           900: "#2E1D10",
         },
+        // Relaunch 1.0: semantische Markenfarben (Holz, Beige, Espresso)
+        crema: "#F7F1E8",
+        hafer: "#EFE5D6",
+        papier: "#FFFCF7",
+        holz: { 200: "#E3CDAF", 400: "#C9A27A", 600: "#A67C52" },
+        nuss: "#8B5A2B",
+        roest: "#5B3A1E",
+        espresso: "#2A1A0F",
+        // kupfer.tief: gleiche Farbfamilie, dunkel genug für helle Schrift (Kontrast über 4,5:1)
+        kupfer: { DEFAULT: "#B5622D", tief: "#A45521" },
+        salbei: "#6E8B6A",
+        kirsche: "#A8452F",
         leaf: {
           light: "#5A8A54",
           DEFAULT: "#3D6B3A",
@@ -28,7 +40,19 @@ const config: Config = {
         },
       },
       fontFamily: {
-        sans: ["system-ui", "-apple-system", "Segoe UI", "sans-serif"],
+        sans: ["var(--font-text)", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
+        display: ["var(--font-display)", "Georgia", "serif"],
+      },
+      boxShadow: {
+        // Warme Schatten in Röstbraun statt neutralem Grau; ersetzen Rahmenlinien.
+        "warm-sm": "0 1px 2px rgba(91, 58, 30, 0.08), 0 2px 6px rgba(91, 58, 30, 0.06)",
+        warm: "0 2px 4px rgba(91, 58, 30, 0.07), 0 10px 24px -6px rgba(91, 58, 30, 0.16)",
+        "warm-lg": "0 4px 8px rgba(91, 58, 30, 0.08), 0 28px 56px -16px rgba(42, 26, 15, 0.28)",
+        "warm-inset": "inset 0 1px 2px rgba(91, 58, 30, 0.12)",
+      },
+      borderRadius: {
+        "4xl": "2rem",
+        "5xl": "2.75rem",
       },
       keyframes: {
         "tap-pulse": {

@@ -110,7 +110,7 @@ export function LoginClient() {
             if (slug) {
               done = true;
               stopScanner();
-              toast.success("Code erkannt — weiter geht's!");
+              toast.success("Code erkannt. Weiter geht's.");
               router.push(`/g/${slug}`);
               return;
             }
@@ -143,7 +143,7 @@ export function LoginClient() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white/80 rounded-2xl p-6 border border-kaffee-100">
+      <div className="bg-papier rounded-3xl p-6 shadow-warm">
         {scanning ? (
           <div className="space-y-3">
             <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-black">
@@ -153,7 +153,7 @@ export function LoginClient() {
                 muted
                 playsInline
               />
-              <div className="pointer-events-none absolute inset-6 rounded-2xl border-2 border-white/80 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]" />
+              <div className="pointer-events-none absolute inset-6 rounded-2xl border-2 border-transparent shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]" />
             </div>
             <Button
               type="button"
@@ -164,7 +164,7 @@ export function LoginClient() {
             >
               <CameraOff className="w-4 h-4" /> Scan abbrechen
             </Button>
-            <p className="text-xs text-kaffee-700/70 text-center">
+            <p className="text-xs text-roest text-center">
               Halt den QR-Code vollständig ins Bild.
             </p>
           </div>
@@ -179,26 +179,22 @@ export function LoginClient() {
           </Button>
         )}
         {error && (
-          <p className="mt-3 text-sm text-red-700 bg-red-50 border border-red-100 rounded-lg p-3">
+          <p className="mt-3 text-sm text-kirsche bg-[#F4D9D2] border border-transparent rounded-lg p-3">
             {error}
           </p>
         )}
       </div>
 
-      <div className="flex items-center gap-3 text-xs uppercase tracking-wider text-kaffee-700/70">
-        <div className="flex-1 border-t border-kaffee-100" />
-        oder
-        <div className="flex-1 border-t border-kaffee-100" />
-      </div>
+      <p className="text-center text-sm text-roest">oder</p>
 
       <form
         onSubmit={submitManual}
-        className="space-y-4 bg-white/80 rounded-2xl p-6 border border-kaffee-100"
+        className="space-y-4 bg-papier rounded-3xl p-6 shadow-warm"
       >
         <div>
           <label
             htmlFor="slug"
-            className="flex items-center gap-2 text-sm font-medium text-kaffee-900 mb-1"
+            className="flex items-center gap-2 text-sm font-medium text-espresso mb-1"
           >
             <Keyboard className="w-4 h-4" /> Code manuell eingeben
           </label>
@@ -213,9 +209,9 @@ export function LoginClient() {
             spellCheck={false}
             inputMode="text"
             placeholder="H3K7QP"
-            className="w-full rounded-xl border border-kaffee-100 bg-white px-4 py-3 font-mono text-xl tracking-[0.3em] text-center uppercase focus:outline-none focus:ring-2 focus:ring-kaffee-500"
+            className="w-full rounded-xl bg-crema shadow-[inset_0_1px_2px_rgba(91,58,30,0.18),inset_0_0_0_1px_rgba(166,124,82,0.22)] px-4 py-3 font-mono text-xl tracking-[0.3em] text-center uppercase focus:outline-none focus:ring-2 focus:ring-nuss"
           />
-          <p className="mt-1 text-xs text-kaffee-700/70">
+          <p className="mt-1 text-xs text-roest">
             6 Zeichen, steht unter dem QR-Code am Holzschild.
           </p>
         </div>
@@ -231,7 +227,7 @@ export function LoginClient() {
               <Loader2 className="w-4 h-4 animate-spin" /> Lädt …
             </>
           ) : (
-            "Zur Gruppe →"
+            "Zur Kasse"
           )}
         </Button>
       </form>

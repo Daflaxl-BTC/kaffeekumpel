@@ -136,3 +136,82 @@ describe("computeSettlement (end-to-end)", () => {
     expect(transfers.reduce((s, t) => s + t.amount_cents, 0)).toBe(450);
   });
 });
+
+describe("Putzbörse in der Abrechnung", () => {
+  it("Dankeschön wird der Person gutgeschrieben wie ein Einkauf", () => {
+    const b = calculateBalances(
+      [
+        { member_id: "a", type: "cleaning", reward_cents: 120 },
+        { member_id: "a", type: "coffee" },
+      ],
+      40,
+      ["a", "b"],
+    );
+    expect(b.find((x) => x.member_id === "a")?.balance_cents).toBe(80);
+    expect(b.find((x) => x.member_id === "b")?.balance_cents).toBe(0);
+  });
+
+  it("refill über die Putzbörse: Dankeschön zählt, zusätzliche Kosten ebenfalls", () => {
+    const b = calculateBalances(
+      [
+        { member_id: "a", type: "refill", reward_cents: 40 },
+        { member_id: "b", type: "refill", cost_cents: 199, reward_cents: 40 },
+      ],
+      40,
+      ["a", "b"],
+    );
+    expect(b.find((x) => x.member_id === "a")?.balance_cents).toBe(40);
+    expect(b.find((x) => x.member_id === "b")?.balance_cents).toBe(239);
+  });
+
+  it("gespendetes Dankeschön (0 oder null) ändert nichts", () => {
+    const b = calculateBalances(
+      [
+        { member_id: "a", type: "cleaning", reward_cents: 0 },
+        { member_id: "a", type: "cleaning", reward_cents: null },
+        { member_id: "a", type: "cleaning" },
+      ],
+      40,
+      ["a"],
+    );
+    expect(b[0].balance_cents).toBe(0);
+  });
+
+  it("Kaffeerunde ist kostenneutral, auch mit Fremdwerten", () => {
+    const b = calculateBalances(
+      [{ member_id: "a", type: "round", cost_cents: 500, reward_cents: 500 }],
+      40,
+      ["a"],
+    );
+    expect(b[0].balance_cents).toBe(0);
+  });
+
+  it("Dankeschön an einem Kaffee-Event wird ignoriert, krumme Werte ebenso", () => {
+    const b = calculateBalances(
+      [
+        { member_id: "a", type: "coffee", reward_cents: 999 },
+        { member_id: "a", type: "cleaning", reward_cents: 12.5 },
+        { member_id: "a", type: "cleaning", reward_cents: -50 },
+      ],
+      40,
+      ["a"],
+    );
+    expect(b[0].balance_cents).toBe(-40);
+  });
+
+  it("Abrechnung: die Kasse zahlt das Dankeschön, es entsteht eine Überweisung an die Putzkraft", () => {
+    const { balances, transfers } = computeSettlement(
+      [
+        { member_id: "a", type: "cleaning", reward_cents: 120 },
+        { member_id: "b", type: "coffee" },
+        { member_id: "b", type: "coffee" },
+        { member_id: "b", type: "coffee" },
+      ],
+      40,
+      ["a", "b"],
+    );
+    expect(balances.find((x) => x.member_id === "a")?.balance_cents).toBe(120);
+    expect(balances.find((x) => x.member_id === "b")?.balance_cents).toBe(-120);
+    expect(transfers).toEqual([{ from_member_id: "b", to_member_id: "a", amount_cents: 120 }]);
+  });
+});
