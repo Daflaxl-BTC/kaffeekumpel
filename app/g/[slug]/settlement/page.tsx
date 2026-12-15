@@ -3,11 +3,12 @@ import Link from "next/link";
 import { supabaseService } from "@/lib/supabase/server";
 import { readSessionCookie } from "@/lib/auth/session";
 import { computeSettlement } from "@/lib/settlement/calculate";
-import { buildPaypalMeLink } from "@/lib/settlement/paypal";
+import { preparePaymentsForViewer } from "@/lib/settlement/open-payments";
 import { loadEventsAfter } from "@/lib/api/events-load";
 import { formatEuro } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { buttonClasses } from "@/components/ui/button";
+import { SettlementBalances } from "@/components/settlement-balances";
 import { FinalizeButton } from "./finalize-button";
 
 export default async function SettlementPage({
@@ -64,6 +65,19 @@ export default async function SettlementPage({
   const isAdmin =
     memberList.find((m) => m.id === session.member_id)?.role === "admin";
 
+  // PayPal-Links entstehen hier auf dem Server, und nur für Überweisungen,
+  // die der Betrachter selbst zahlt. An den Browser gehen keine PayPal-Namen.
+  const payments = preparePaymentsForViewer(
+    transfers,
+    session.member_id,
+    new Map(memberList.map((m) => [m.id, m.paypal_handle ?? null])),
+    group.currency,
+  );
+  const balanceRows = balances.flatMap((b) => {
+    const m = memberById.get(b.member_id);
+    return m ? [{ member_id: b.member_id, name: m.name, balance_cents: b.balance_cents }] : [];
+  });
+
   return (
     <main className="min-h-screen max-w-2xl mx-auto px-4 pt-6 pb-24">
       <div className="mb-4">
@@ -85,45 +99,23 @@ export default async function SettlementPage({
       </div>
 
       <section className="mb-6">
-        <h2 className="text-sm font-semibold text-roest mb-2">Stand</h2>
-        <div className="grid gap-2">
-          {balances.map((b) => {
-            const m = memberById.get(b.member_id);
-            if (!m) return null;
-            const positive = b.balance_cents > 0;
-            const zero = b.balance_cents === 0;
-            return (
-              <div
-                key={b.member_id}
-                className="flex items-center justify-between bg-papier rounded-xl p-3 "
-              >
-                <span className="text-espresso font-medium">{m.name}</span>
-                <span
-                  className={
-                    zero
-                      ? "text-roest"
-                      : positive
-                        ? "text-[#35502F] font-semibold"
-                        : "text-kirsche font-semibold"
-                  }
-                >
-                  {zero
-                    ? "± 0,00 €"
-                    : positive
-                      ? `+ ${formatEuro(b.balance_cents, group.currency)}`
-                      : `− ${formatEuro(-b.balance_cents, group.currency)}`}
-                </span>
-              </div>
-            );
-          })}
-        </div>
+        <h2 className="text-sm font-semibold text-roest mb-1">Stand</h2>
+        <p className="text-sm text-roest mb-2">
+          Tippe auf einen Namen, um zu sehen, wer wem zahlt.
+        </p>
+        <SettlementBalances
+          rows={balanceRows}
+          payments={payments}
+          viewerId={session.member_id}
+          currency={group.currency}
+        />
       </section>
 
       <section className="mb-6">
         <h2 className="text-sm font-semibold text-roest mb-2">
-          Überweisungen ({transfers.length})
+          Überweisungen ({payments.length})
         </h2>
-        {transfers.length === 0 ? (
+        {payments.length === 0 ? (
           <Card>
             <p className="text-sm text-roest">
               Alles ausgeglichen. Nichts zu überweisen.
@@ -131,12 +123,10 @@ export default async function SettlementPage({
           </Card>
         ) : (
           <div className="grid gap-2">
-            {transfers.map((t, i) => {
+            {payments.map((t, i) => {
               const from = memberById.get(t.from_member_id);
               const to = memberById.get(t.to_member_id);
               if (!from || !to) return null;
-              const amILocus = from.id === session.member_id;
-              const paypalReady = amILocus && to.paypal_handle;
               return (
                 <div
                   key={i}
@@ -150,21 +140,18 @@ export default async function SettlementPage({
                       {formatEuro(t.amount_cents, group.currency)}
                     </div>
                   </div>
-                  {paypalReady ? (
+                  {t.paypal_url ? (
                     <a
-                      href={buildPaypalMeLink({
-                        handle: to.paypal_handle!,
-                        amount_cents: t.amount_cents,
-                        currency: group.currency,
-                      })}
+                      href={t.paypal_url}
                       target="_blank"
                       rel="noopener noreferrer"
+                      className={buttonClasses({ size: "sm" })}
                     >
-                      <Button size="sm">Per PayPal zahlen</Button>
+                      Per PayPal zahlen
                     </a>
-                  ) : amILocus && !to.paypal_handle ? (
+                  ) : t.recipient_without_paypal ? (
                     <span className="text-xs text-roest text-right max-w-[140px]">
-                      {to.name} hat noch keinen PayPal-Handle hinterlegt
+                      {to.name} hat noch keinen PayPal-Namen hinterlegt
                     </span>
                   ) : null}
                 </div>
@@ -174,7 +161,7 @@ export default async function SettlementPage({
         )}
       </section>
 
-      {isAdmin && transfers.length > 0 && (
+      {isAdmin && payments.length > 0 && (
         <section>
           <h2 className="text-sm font-semibold text-roest mb-2">
             Abrechnung abschließen
