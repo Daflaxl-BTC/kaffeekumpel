@@ -10,10 +10,12 @@ interface Props {
   slug: string;
   groupName: string;
   balanceCents: number;
+  /** Kassengeld, das ich verwahre (0 = keines). */
+  kasseHeldCents: number;
   currency: string;
 }
 
-export function LeaveGroup({ slug, groupName, balanceCents, currency }: Props) {
+export function LeaveGroup({ slug, groupName, balanceCents, kasseHeldCents, currency }: Props) {
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
 
@@ -45,6 +47,12 @@ export function LeaveGroup({ slug, groupName, balanceCents, currency }: Props) {
         </Button>
       ) : (
         <div className="mt-4 rounded-xl bg-crema p-4">
+          {kasseHeldCents > 0 && (
+            <p className="mb-3 text-sm font-medium text-kirsche">
+              Du verwahrst {formatEuro(kasseHeldCents, currency)} aus der Kasse. Gib das Geld vorher an jemanden weiter,
+              der bleibt.
+            </p>
+          )}
           {balanceCents !== 0 && (
             <p className="mb-3 text-sm font-medium text-kirsche">
               {balanceCents < 0

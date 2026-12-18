@@ -106,6 +106,9 @@ export function GroupView({
                 Zur Abrechnung
               </Link>
             </div>
+            {snapshot.kasse_cents > 0 && (
+              <p className="mt-2 text-sm text-roest">In der Kasse: {formatEuro(snapshot.kasse_cents, group.currency)}</p>
+            )}
             {snapshot.my_open_debt_cents > 0 && (
               <Link
                 href={`/g/${slug}/settlement`}

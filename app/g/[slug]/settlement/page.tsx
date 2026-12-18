@@ -1,11 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
-import { supabaseService } from "@/lib/supabase/server";
 import { readSessionCookie } from "@/lib/auth/session";
-import { computeSettlement } from "@/lib/settlement/calculate";
-import { buildPaypalMeLink } from "@/lib/settlement/paypal";
-import { loadEventsAfter } from "@/lib/api/events-load";
-import { loadOpenDebts } from "@/lib/api/settlement";
+import { ApiError } from "@/lib/api/http";
+import { loadCurrentPeriod, loadOpenDebts, presentPeriod } from "@/lib/api/settlement";
 import { formatEuro } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -21,53 +18,18 @@ export default async function SettlementPage({
   const session = await readSessionCookie(slug);
   if (!session) redirect(`/g/${slug}/join`);
 
-  const sb = supabaseService();
-
-  const { data: group } = await sb
-    .from("groups")
-    .select("*")
-    .eq("slug", slug)
-    .single();
-  if (!group) notFound();
-
-  // Aktueller Abrechnungs-Zeitraum: seit letztem Settlement bis jetzt
-  const { data: lastSettlement } = await sb
-    .from("settlements")
-    .select("finalized_at, covered_to")
-    .eq("group_id", group.id)
-    .order("finalized_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  const coveredFrom = lastSettlement
-    ? new Date(lastSettlement.covered_to)
-    : new Date(group.created_at);
-
-  const [{ data: members }, loaded] = await Promise.all([
-    sb.from("members").select("*").eq("group_id", group.id),
-    loadEventsAfter(sb, group.id, coveredFrom.toISOString()),
-  ]);
-
-  // Ehemalige Mitglieder erscheinen nur noch, wenn bei ihnen ein Betrag offen ist.
-  const allMembers = members ?? [];
-  const memberList = allMembers.filter((m) => m.active);
-  const eventList = loaded.events;
-
-  const { balances, transfers } = computeSettlement(
-    eventList.map((e) => ({
-      member_id: e.member_id,
-      type: e.type,
-      cost_cents: e.cost_cents,
-      reward_cents: e.reward_cents,
-    })),
-    group.coffee_price_cents,
-    memberList.map((m) => m.id),
-  );
-
-  const memberById = new Map(allMembers.map((m) => [m.id, m]));
-  const openDebts = await loadOpenDebts(sb, allMembers, group.currency);
-  const isAdmin =
-    memberList.find((m) => m.id === session.member_id)?.role === "admin";
+  let period;
+  try {
+    period = await loadCurrentPeriod(slug);
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) notFound();
+    throw err;
+  }
+  const { group, coveredFrom, allMembers } = period;
+  const openDebts = await loadOpenDebts(period.sb, allMembers, group.currency);
+  const view = presentPeriod(period, session.member_id, openDebts);
+  const { balances, transfers, kasse } = view;
+  const isAdmin = view.is_admin;
 
   return (
     <main className="min-h-screen max-w-2xl mx-auto px-4 pt-6 pb-24">
@@ -102,8 +64,7 @@ export default async function SettlementPage({
         <h2 className="text-sm font-semibold text-roest mb-2">Stand seit der letzten Abrechnung</h2>
         <div className="grid gap-2">
           {balances.map((b) => {
-            const m = memberById.get(b.member_id);
-            if (!m || (!m.active && b.balance_cents === 0)) return null;
+            const m = { name: b.name };
             const positive = b.balance_cents > 0;
             const zero = b.balance_cents === 0;
             return (
@@ -133,6 +94,31 @@ export default async function SettlementPage({
         </div>
       </section>
 
+      {(kasse.cents > 0 || kasse.after_cents > 0) && (
+        <section className="mb-6" aria-labelledby="kasse-heading">
+          <h2 id="kasse-heading" className="text-sm font-semibold text-roest mb-2">
+            Kassenbestand
+          </h2>
+          <Card>
+            <p className="font-display text-2xl font-semibold text-espresso kk-tabular">
+              {formatEuro(kasse.cents, group.currency)}
+            </p>
+            <p className="mt-1 text-sm text-roest">
+              {kasse.cents > 0
+                ? `Das Geld liegt bei ${kasse.holder_name} und wird mit den nächsten Einkäufen verrechnet.`
+                : "Noch ist nichts in der Kasse."}
+            </p>
+            {kasse.after_cents !== kasse.cents && transfers.length > 0 && (
+              <p className="mt-2 text-sm text-roest">
+                Nach dem Abschluss:{" "}
+                <span className="font-medium text-espresso">{formatEuro(kasse.after_cents, group.currency)}</span>
+                {kasse.after_cents > 0 ? `, verwahrt von ${kasse.holder_after_name}.` : "."}
+              </p>
+            )}
+          </Card>
+        </section>
+      )}
+
       <section className="mb-6">
         <h2 className="text-sm font-semibold text-roest mb-2">
           Überweisungen ({transfers.length})
@@ -146,39 +132,22 @@ export default async function SettlementPage({
         ) : (
           <div className="grid gap-2">
             {transfers.map((t, i) => {
-              const from = memberById.get(t.from_member_id);
-              const to = memberById.get(t.to_member_id);
-              if (!from || !to) return null;
-              const amILocus = from.id === session.member_id;
-              const paypalReady = amILocus && to.paypal_handle;
+              const iPay = t.from_member_id === session.member_id;
               return (
-                <div
-                  key={i}
-                  className="flex items-center justify-between bg-papier rounded-xl p-3 "
-                >
+                <div key={i} className="flex items-center justify-between gap-3 bg-papier rounded-xl p-3">
                   <div className="text-sm">
                     <div className="font-medium text-espresso">
-                      {from.name} an {to.name}
+                      {t.from_name} an {t.to_name}
                     </div>
-                    <div className="text-roest">
-                      {formatEuro(t.amount_cents, group.currency)}
-                    </div>
+                    <div className="text-roest">{formatEuro(t.amount_cents, group.currency)}</div>
                   </div>
-                  {paypalReady ? (
-                    <a
-                      href={buildPaypalMeLink({
-                        handle: to.paypal_handle!,
-                        amount_cents: t.amount_cents,
-                        currency: group.currency,
-                      })}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
+                  {iPay && t.paypal_url ? (
+                    <a href={t.paypal_url} target="_blank" rel="noopener noreferrer">
                       <Button size="sm">Per PayPal zahlen</Button>
                     </a>
-                  ) : amILocus && !to.paypal_handle ? (
+                  ) : iPay ? (
                     <span className="text-xs text-roest text-right max-w-[140px]">
-                      {to.name} hat noch keinen PayPal-Handle hinterlegt
+                      {t.to_name} hat noch keinen PayPal-Namen hinterlegt
                     </span>
                   ) : null}
                 </div>
@@ -196,7 +165,7 @@ export default async function SettlementPage({
           <Card>
             <p className="text-sm text-roest mb-3">
               Schließt den aktuellen Zeitraum ab. Die Überweisungen stehen danach oben als
-              offen, bis sie bezahlt und abgehakt sind. Der neue Zeitraum beginnt bei null.
+              offen, bis sie bezahlt und abgehakt sind. Ein Überschuss bleibt in der Kasse.
             </p>
             <FinalizeButton slug={slug} />
           </Card>

@@ -10,7 +10,7 @@ import { generateSlug } from "@/lib/slug";
 import { computeCleaningStatus } from "@/lib/cleaning";
 import { siteUrl } from "@/lib/site";
 import { loadMyOpenDebtCents } from "@/lib/api/settlement";
-import { computeSettlement } from "@/lib/settlement/calculate";
+import { parseCarry, settleWithKasse } from "@/lib/settlement/calculate";
 import type { SessionPayload } from "@/lib/auth/session";
 import { ApiError } from "@/lib/api/http";
 import { loadGroup, toGroupBlock, NOT_A_MEMBER } from "@/lib/api/context";
@@ -193,7 +193,8 @@ export async function loadGroupState(session: SessionPayload, opts: GroupStateOp
     sb.from("events").select("*").eq("group_id", group.id).order("created_at", { ascending: false }).limit(30),
     sb
       .from("settlements")
-      .select("covered_to")
+      // "*": carry gibt es erst nach 20261213100400_settlement_carry.sql.
+      .select("*")
       .eq("group_id", group.id)
       .order("finalized_at", { ascending: false })
       .limit(1)
@@ -228,12 +229,14 @@ export async function loadGroupState(session: SessionPayload, opts: GroupStateOp
   );
 
   const coveredFromMs = Date.parse(coveredFrom);
-  const { balances } = computeSettlement(
+  // Persönliche Stände samt Übertrag aus der letzten Abrechnung; der Kassenbestand zählt nicht dazu.
+  const { balances, kasse_cents: kasseCents } = settleWithKasse(
     allEvents
       .filter((e) => Date.parse(e.created_at) > coveredFromMs)
       .map((e) => ({ member_id: e.member_id, type: e.type, cost_cents: e.cost_cents, reward_cents: e.reward_cents })),
     group.coffee_price_cents,
     memberList.map((m) => m.id),
+    { carry: parseCarry((lastSettlementRes.data as { carry?: unknown } | null)?.carry) },
   );
 
   const names = new Map(memberList.map((m) => [m.id, m.name]));
@@ -309,6 +312,7 @@ export async function loadGroupState(session: SessionPayload, opts: GroupStateOp
         paypal_handle: me.paypal_handle ?? null,
       },
       my_open_debt_cents: myOpenDebtCents,
+      kasse_cents: kasseCents,
       members: memberList.map((m) => ({ id: m.id, name: m.name, role: m.role })),
       events: recentEvents,
       products: productList,

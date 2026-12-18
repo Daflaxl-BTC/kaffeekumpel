@@ -28,6 +28,7 @@ export default async function ProfilePage({
 
   const [group, settlement] = await Promise.all([loadGroup(slug), getSettlementSnapshot(session)]);
   const myBalance = settlement.balances.find((b) => b.member_id === session.member_id)?.balance_cents ?? 0;
+  const kasseHeld = settlement.kasse.holder_id === session.member_id ? settlement.kasse.cents : 0;
 
   return (
     <main className="min-h-screen px-6 py-8 max-w-md mx-auto">
@@ -51,7 +52,7 @@ export default async function ProfilePage({
         initialPaypal={me.paypal_handle ?? ""}
       />
 
-      <LeaveGroup slug={slug} groupName={group.name} balanceCents={myBalance} currency={group.currency} />
+      <LeaveGroup slug={slug} groupName={group.name} balanceCents={myBalance} kasseHeldCents={kasseHeld} currency={group.currency} />
     </main>
   );
 }

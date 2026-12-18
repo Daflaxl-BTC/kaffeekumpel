@@ -100,6 +100,8 @@ export interface GroupSnapshot {
   me: { member_id: string; name: string; role: "admin" | "member"; email: string | null; paypal_handle: string | null };
   /** Was ich aus abgeschlossenen Abrechnungen noch zu überweisen habe (Summe in Cents, 0 = nichts offen). */
   my_open_debt_cents: number;
+  /** Kassenbestand in Cents (0 = leer). Liegt bei der Person, die die Kasse verwahrt. */
+  kasse_cents: number;
   members: PublicMember[];
   events: EventRow[];
   products: ProductRow[];
@@ -137,5 +139,17 @@ export interface SettlementSnapshot {
   transfers: SettlementTransfer[];
   /** Offene Überweisungen aus früheren, abgeschlossenen Abrechnungen der Kasse. */
   open_debts: OpenDebt[];
+  /**
+   * Kassenbestand: Überschuss bleibt in der Kasse und liegt bei der Person, die sie
+   * verwahrt. `cents` gilt jetzt, `after_cents` nach einem Abschluss mit den gezeigten Überweisungen.
+   */
+  kasse: {
+    cents: number;
+    holder_id: string | null;
+    holder_name: string | null;
+    after_cents: number;
+    holder_after_id: string | null;
+    holder_after_name: string | null;
+  };
   is_admin: boolean;
 }

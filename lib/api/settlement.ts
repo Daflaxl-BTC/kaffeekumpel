@@ -5,7 +5,12 @@
 
 import { supabaseService } from "@/lib/supabase/server";
 import { FORMER_MEMBER } from "@/lib/api/leave";
-import { computeSettlement } from "@/lib/settlement/calculate";
+import {
+  parseCarry,
+  settleWithKasse,
+  type CarryEntry,
+  type KasseSettlement,
+} from "@/lib/settlement/calculate";
 import { buildPaypalMeLink, isValidPaypalHandle } from "@/lib/settlement/paypal";
 import type { SessionPayload } from "@/lib/auth/session";
 import { ApiError } from "@/lib/api/http";
@@ -13,26 +18,90 @@ import { loadEventsAfter } from "@/lib/api/events-load";
 import { assertActiveMember } from "@/lib/api/context";
 import type { GroupRow, MemberRow, OpenDebt, SettlementSnapshot } from "@/lib/api/types";
 
-async function loadGroupAndPeriod(slug: string) {
-  const sb = supabaseService();
-  const { data: groupRaw } = await sb
-    .from("groups")
-    .select("id, slug, coffee_price_cents, currency, created_at")
-    .eq("slug", slug)
-    .single();
-  if (!groupRaw) throw new ApiError(404, "group_not_found", "Gruppe nicht gefunden");
-  const group = groupRaw as Pick<GroupRow, "id" | "slug" | "coffee_price_cents" | "currency" | "created_at">;
+export interface CurrentPeriod {
+  sb: ReturnType<typeof supabaseService>;
+  group: GroupRow;
+  coveredFrom: Date;
+  /** Alle Mitglieder, auch ehemalige (für Namen und offene Beträge). */
+  allMembers: MemberRow[];
+  /** Aktive Mitglieder. */
+  memberList: MemberRow[];
+  /** Stände, Überweisungen, Kassenbestand und Übertrag. */
+  result: KasseSettlement;
+  /** true, wenn nicht alle Buchungen des Zeitraums geladen werden konnten. */
+  truncated: boolean;
+}
 
+/**
+ * Wer verwahrt die Kasse? Wer schon Kassengeld hält und noch dabei ist, behält
+ * es. Sonst die dienstälteste Verwalterin. Gibt es niemanden, entscheidet die Rechnung.
+ */
+export function pickKasseHolder(
+  carry: CarryEntry[],
+  activeMembers: Pick<MemberRow, "id" | "role" | "created_at">[],
+): string | null {
+  const active = new Map(activeMembers.map((m) => [m.id, m]));
+  let current: string | null = null;
+  let most = 0;
+  for (const c of carry) {
+    if (c.kind === "kasse" && active.has(c.member_id) && -c.cents > most) {
+      most = -c.cents;
+      current = c.member_id;
+    }
+  }
+  if (current) return current;
+  const admins = activeMembers
+    .filter((m) => m.role === "admin")
+    .sort((x, y) => Date.parse(x.created_at) - Date.parse(y.created_at) || x.id.localeCompare(y.id));
+  return admins[0]?.id ?? null;
+}
+
+/**
+ * Der laufende Abrechnungszeitraum einer Kasse: eine Rechnung für Ansicht,
+ * Schnittstelle und Abschluss, damit alle drei dieselben Überweisungen zeigen.
+ * `until` begrenzt die Buchungen nach oben (für den Abschluss).
+ */
+export async function loadCurrentPeriod(slug: string, until?: Date): Promise<CurrentPeriod> {
+  const sb = supabaseService();
+  const { data: groupRaw } = await sb.from("groups").select("*").eq("slug", slug).maybeSingle();
+  if (!groupRaw) throw new ApiError(404, "group_not_found", "Gruppe nicht gefunden");
+  const group = groupRaw as GroupRow;
+
+  // "*" statt Spaltenliste: carry gibt es erst nach 20261213100400_settlement_carry.sql.
   const { data: lastSettlement } = await sb
     .from("settlements")
-    .select("covered_to")
+    .select("*")
     .eq("group_id", group.id)
     .order("finalized_at", { ascending: false })
     .limit(1)
     .maybeSingle();
+  const last = lastSettlement as { covered_to: string; carry?: unknown } | null;
+  const coveredFrom = last ? new Date(last.covered_to) : new Date(group.created_at);
+  const carry = parseCarry(last?.carry);
 
-  const coveredFrom = lastSettlement ? new Date(lastSettlement.covered_to) : new Date(group.created_at);
-  return { sb, group, coveredFrom };
+  const [{ data: members }, loaded] = await Promise.all([
+    sb.from("members").select("*").eq("group_id", group.id).order("created_at", { ascending: true }),
+    until
+      ? loadEventsAfter(sb, group.id, coveredFrom.toISOString(), until.toISOString())
+      : loadEventsAfter(sb, group.id, coveredFrom.toISOString()),
+  ]);
+
+  const allMembers = (members ?? []) as MemberRow[];
+  const memberList = allMembers.filter((m) => m.active);
+
+  const result = settleWithKasse(
+    loaded.events.map((e) => ({
+      member_id: e.member_id,
+      type: e.type,
+      cost_cents: e.cost_cents,
+      reward_cents: e.reward_cents,
+    })),
+    group.coffee_price_cents,
+    memberList.map((m) => m.id),
+    { carry, holderId: pickKasseHolder(carry, memberList) },
+  );
+
+  return { sb, group, coveredFrom, allMembers, memberList, result, truncated: loaded.truncated };
 }
 
 export interface DebtRow {
@@ -96,124 +165,96 @@ export async function loadMyOpenDebtCents(sb: ReturnType<typeof supabaseService>
   return ((data ?? []) as { amount_cents: number }[]).reduce((sum, d) => sum + d.amount_cents, 0);
 }
 
-/** Lesezustand des aktuellen Abrechnungszeitraums — spiegelt settlement/page.tsx. */
+/** Lesezustand des aktuellen Abrechnungszeitraums, geteilt von Schnittstelle und Website. */
 export async function getSettlementSnapshot(session: SessionPayload): Promise<SettlementSnapshot> {
-  const { sb, group, coveredFrom } = await loadGroupAndPeriod(session.slug);
+  const period = await loadCurrentPeriod(session.slug);
+  return presentPeriod(period, session.member_id, await loadOpenDebts(period.sb, period.allMembers, period.group.currency));
+}
 
-  const [{ data: members }, loaded] = await Promise.all([
-    sb.from("members").select("*").eq("group_id", group.id),
-    loadEventsAfter(sb, group.id, coveredFrom.toISOString()),
-  ]);
-
-  // Ehemalige Mitglieder zählen nur noch mit, wenn bei ihnen ein Betrag offen ist.
-  const allMembers = (members ?? []) as MemberRow[];
-  const memberList = allMembers.filter((m) => m.active);
-  const eventList = loaded.events;
-
-  const { balances, transfers } = computeSettlement(
-    eventList.map((e) => ({
-      member_id: e.member_id,
-      type: e.type,
-      cost_cents: e.cost_cents,
-      reward_cents: e.reward_cents,
-    })),
-    group.coffee_price_cents,
-    memberList.map((m) => m.id),
-  );
-
+export function presentPeriod(period: CurrentPeriod, meId: string, openDebts: OpenDebt[]): SettlementSnapshot {
+  const { group, coveredFrom, allMembers, memberList, result } = period;
   const byId = new Map(allMembers.map((m) => [m.id, m]));
   const activeIds = new Set(memberList.map((m) => m.id));
-  const openDebts = await loadOpenDebts(sb, allMembers, group.currency);
-  const isAdmin = activeIds.has(session.member_id) && byId.get(session.member_id)?.role === "admin";
+  const nameOf = (id: string | null) => (id ? (byId.get(id)?.name ?? FORMER_MEMBER) : null);
 
   return {
     covered_from: coveredFrom.toISOString(),
-    balances: balances
+    // Ehemalige Mitglieder zählen nur noch mit, wenn bei ihnen ein Betrag offen ist.
+    balances: result.balances
       .filter((b) => activeIds.has(b.member_id) || b.balance_cents !== 0)
-      .map((b) => ({ ...b, name: byId.get(b.member_id)?.name ?? FORMER_MEMBER })),
-    transfers: transfers.map((t) => {
+      .map((b) => ({ ...b, name: nameOf(b.member_id) ?? FORMER_MEMBER })),
+    transfers: result.transfers.map((t) => {
       const to = byId.get(t.to_member_id);
-      const paypalReady = to?.paypal_handle;
+      const handle = to?.paypal_handle ?? null;
       return {
         ...t,
-        from_name: byId.get(t.from_member_id)?.name ?? FORMER_MEMBER,
-        to_name: to?.name ?? FORMER_MEMBER,
-        paypal_url: paypalReady
-          ? buildPaypalMeLink({ handle: to!.paypal_handle!, amount_cents: t.amount_cents, currency: group.currency })
-          : null,
+        from_name: nameOf(t.from_member_id) ?? FORMER_MEMBER,
+        to_name: nameOf(t.to_member_id) ?? FORMER_MEMBER,
+        paypal_url:
+          handle && isValidPaypalHandle(handle)
+            ? buildPaypalMeLink({ handle, amount_cents: t.amount_cents, currency: group.currency })
+            : null,
       };
     }),
     open_debts: openDebts,
-    is_admin: isAdmin,
+    kasse: {
+      cents: result.kasse_cents,
+      holder_id: result.kasse_holder_id,
+      holder_name: nameOf(result.kasse_holder_id),
+      after_cents: result.kasse_after_cents,
+      holder_after_id: result.kasse_holder_after_id,
+      holder_after_name: nameOf(result.kasse_holder_after_id),
+    },
+    is_admin: activeIds.has(meId) && byId.get(meId)?.role === "admin",
   };
 }
 
 /** Schließt den aktuellen Zeitraum ab (nur Admin). */
 export async function finalizeSettlementCore(session: SessionPayload): Promise<{ settlement_id: string; transfers: number }> {
-  const { sb, group, coveredFrom } = await loadGroupAndPeriod(session.slug);
+  const coveredTo = new Date();
+  const { sb, group, coveredFrom, memberList, result, truncated } = await loadCurrentPeriod(session.slug, coveredTo);
 
-  const { data: me } = await sb.from("members").select("role").eq("id", session.member_id).single();
+  const me = memberList.find((m) => m.id === session.member_id);
   if (me?.role !== "admin") throw new ApiError(403, "forbidden", "Nur Admins dürfen abrechnen");
 
-  const coveredTo = new Date();
-
-  const [{ data: members }, loaded] = await Promise.all([
-    sb.from("members").select("id").eq("group_id", group.id),
-    loadEventsAfter(sb, group.id, coveredFrom.toISOString(), coveredTo.toISOString()),
-  ]);
-  if (loaded.truncated) {
+  if (truncated) {
     // Lieber gar nicht abrechnen als mit abgeschnittenen Daten falsche Schulden erzeugen.
     throw new ApiError(500, "too_many_events", "Zu viele Buchungen für eine Abrechnung. Bitte melde dich beim Support.");
   }
 
-  const memberIds = ((members ?? []) as { id: string }[]).map((m) => m.id);
-  const eventList = loaded.events.map((e) => ({
-    member_id: e.member_id,
-    type: e.type,
-    cost_cents: e.cost_cents,
-    reward_cents: e.reward_cents,
-  }));
-
-  const { transfers } = computeSettlement(eventList, group.coffee_price_cents, memberIds);
+  const { transfers, carry } = result;
   if (transfers.length === 0) {
-    // Ohne Überweisung würde der Abschluss nur alle Stände auf null setzen. Hat niemand
-    // einen Einkauf eingetragen, gäbe es keine Person, an die gezahlt wird, und die
-    // offenen Kaffees wären stillschweigend gestrichen.
-    throw new ApiError(
-      409,
-      "nothing_to_settle",
-      "Es gibt nichts abzurechnen. Tragt zuerst die Einkäufe ein, damit klar ist, an wen gezahlt wird.",
-    );
+    // Ohne Überweisung gäbe es nichts auszugleichen; der Zeitraum läuft einfach weiter.
+    throw new ApiError(409, "nothing_to_settle", "Es gibt gerade nichts abzurechnen.");
   }
 
-  const { data: settlement, error: sErr } = await sb
-    .from("settlements")
-    .insert({
-      group_id: group.id,
-      finalized_by_id: session.member_id,
-      covered_from: coveredFrom.toISOString(),
-      covered_to: coveredTo.toISOString(),
-    })
-    .select("id")
-    .single();
+  const base = {
+    group_id: group.id,
+    finalized_by_id: session.member_id,
+    covered_from: coveredFrom.toISOString(),
+    covered_to: coveredTo.toISOString(),
+  };
+  let { data: settlement, error: sErr } = await sb.from("settlements").insert({ ...base, carry }).select("id").single();
+  if (sErr && (sErr.code === "42703" || sErr.code === "PGRST204")) {
+    // Spalte carry fehlt (Migration 20261213100400 nicht eingespielt): Dann lieber
+    // abbrechen, als den Kassenbestand stillschweigend zu verlieren.
+    throw new ApiError(500, "migration_missing", "Die Abrechnung ist gerade nicht möglich. Bitte melde dich beim Support.");
+  }
   if (sErr || !settlement) throw new ApiError(500, "settlement_failed", sErr?.message ?? "Settlement fehlgeschlagen");
 
-  if (transfers.length > 0) {
-    const { error: dErr } = await sb.from("debts").insert(
-      transfers.map((t) => ({
-        settlement_id: settlement.id,
-        from_member_id: t.from_member_id,
-        to_member_id: t.to_member_id,
-        amount_cents: t.amount_cents,
-      })),
-    );
-    if (dErr) throw new ApiError(500, "db_error", dErr.message);
-  }
+  const { error: dErr } = await sb.from("debts").insert(
+    transfers.map((t) => ({
+      settlement_id: settlement!.id,
+      from_member_id: t.from_member_id,
+      to_member_id: t.to_member_id,
+      amount_cents: t.amount_cents,
+    })),
+  );
+  if (dErr) throw new ApiError(500, "db_error", dErr.message);
 
   return { settlement_id: settlement.id, transfers: transfers.length };
 }
 
-/** Markiert eine Schuld als bezahlt — nur der Schuldner selbst. */
 /**
  * Markiert eine offene Überweisung als bezahlt. Das dürfen die zahlende und die
  * empfangende Person: Wer überwiesen hat, hakt ab; wer das Geld bekommen hat, auch.
