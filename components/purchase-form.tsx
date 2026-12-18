@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { showMoment } from "@/components/moments";
 import { Button } from "@/components/ui/button";
 import { addPurchase } from "@/app/g/[slug]/actions";
 import { purchaseOptions } from "@/lib/purchase-categories";
@@ -39,7 +40,9 @@ export function PurchaseForm({ slug, products, currency }: Props) {
     startTransition(async () => {
       try {
         await addPurchase(fd);
-        toast.success(`${finalProduct} (${amt.toFixed(2)} ${currency}) gebucht`);
+        showMoment("purchase", {
+          sub: `${finalProduct} für ${amt.toFixed(2).replace(".", ",")} ${currency === "EUR" ? "€" : currency}. Danke fürs Besorgen!`,
+        });
         setCustomProduct("");
         setAmount("");
         setNote("");

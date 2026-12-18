@@ -1,12 +1,13 @@
 "use client";
 
-import { useTransition } from "react";
+import { useEffect, useRef, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { callRoundAction } from "@/app/g/[slug]/actions";
 import { useNow } from "@/hooks/use-now";
 import { atMachineSentence, LIVE_WINDOW_MINUTES, ROUND_VISIBLE_MINUTES, type LiveState } from "@/lib/live";
 import { formatClock } from "@/lib/format";
+import { showMoment } from "@/components/moments";
 
 interface Props {
   slug: string;
@@ -36,14 +37,27 @@ export function LiveBanner({ slug, live, meId, serverNow }: Props) {
 
   const call = () => {
     if (pending) return;
+    // Sofort losschmettern: Der Ton braucht den Tipp als Anlass, und es fühlt sich direkter an.
+    showMoment("round");
     startTransition(async () => {
       const res = await callRoundAction({ slug });
-      if (res.ok) toast.success("Runde ausgerufen. Alle in der Kasse sehen es jetzt.");
-      else toast.error(res.message);
+      if (!res.ok) toast.error(res.message);
     });
   };
 
   const roundByMe = round?.called_by.member_id === meId;
+
+  // Ruft jemand anderes gerade eben zur Runde, kommt der Alarm auch hier an (kleiner, ohne Ton).
+  const seenRound = useRef<string | null>(null);
+  const roundAt = round?.at ?? null;
+  const callerName = round?.called_by.name ?? null;
+  useEffect(() => {
+    if (!roundAt || seenRound.current === roundAt) return;
+    seenRound.current = roundAt;
+    if (!roundByMe && callerName && Date.now() - Date.parse(roundAt) < 45_000) {
+      showMoment("round", { quiet: true, title: "Kaffee-Alarm!", sub: `${callerName} ruft zum Kaffee. Kommst du?` });
+    }
+  }, [roundAt, roundByMe, callerName]);
 
   return (
     <section

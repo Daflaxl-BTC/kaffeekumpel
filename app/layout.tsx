@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Toaster } from "sonner";
+import { MomentHost } from "@/components/moments";
 import { Analytics } from "@vercel/analytics/next";
 import { vercelAnalyticsEnabled } from "@/lib/hosting";
 import { SITE_URL, siteUrl } from "@/lib/site";
@@ -83,6 +84,7 @@ export default function RootLayout({
     <html lang="de">
       <body className="min-h-screen font-sans antialiased">
         {children}
+        <MomentHost />
         <Toaster
           position="top-center"
           closeButton
