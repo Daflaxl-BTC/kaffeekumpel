@@ -16,6 +16,7 @@ import { plannerSentence } from "@/lib/insights/planner";
 import { formatCups, formatDayClock, formatDuration } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import type { ApiTask } from "@/lib/bounty/types";
+import { CoffeeTimes } from "./coffee-times";
 
 export const metadata = { title: "Vorrat und Pflege" };
 
@@ -165,17 +166,17 @@ export default async function VorratPage({ params }: { params: Promise<{ slug: s
           </p>
         </section>
 
-        {state.plan.best && (
-          <section className={card} aria-labelledby="time-heading">
-            <h2 id="time-heading" className="font-display text-xl font-semibold">
-              Kaffeezeit
-            </h2>
-            <p className="mt-2 text-sm text-roest">{plannerSentence(state.plan.best)}.</p>
-            <a href={`/api/v1/groups/${slug}/planner.ics`} className={`${linkButton} mt-3`}>
-              In den Kalender
-            </a>
-          </section>
-        )}
+        <section className={card} aria-labelledby="time-heading" id="kaffeezeiten">
+          <h2 id="time-heading" className="font-display text-xl font-semibold">
+            Kaffeezeiten
+          </h2>
+          <CoffeeTimes
+            slug={slug}
+            initialTimes={state.snapshot.coffee_times}
+            usualSentence={state.plan.best ? plannerSentence(state.plan.best) : null}
+            calendar={state.snapshot.calendar}
+          />
+        </section>
 
         <section className={card} aria-labelledby="recs-heading">
           <h2 id="recs-heading" className="font-display text-xl font-semibold">

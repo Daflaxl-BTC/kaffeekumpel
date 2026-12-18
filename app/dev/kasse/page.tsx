@@ -62,6 +62,12 @@ function sample(now: Date): GroupSnapshot {
     me: { ...jana, role: "admin", email: null, paypal_handle: null },
     my_open_debt_cents: 0,
     kasse_cents: 0,
+    coffee_times: [],
+    calendar: {
+      https_url: `https://www.kaffeekumpel.eu/api/cal/${SLUG}/beispiel.ics`,
+      webcal_url: `webcal://www.kaffeekumpel.eu/api/cal/${SLUG}/beispiel.ics`,
+      google_url: "https://calendar.google.com/calendar/render",
+    },
     members: [
       { id: jana.member_id, name: jana.name, role: "admin" },
       { id: tom.member_id, name: tom.name, role: "member" },

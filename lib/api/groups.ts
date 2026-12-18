@@ -9,6 +9,8 @@ import { supabaseService } from "@/lib/supabase/server";
 import { generateSlug } from "@/lib/slug";
 import { computeCleaningStatus } from "@/lib/cleaning";
 import { siteUrl } from "@/lib/site";
+import { coffeeTimesSentence, parseCoffeeTimes } from "@/lib/calendar/times";
+import { calendarLinks } from "@/lib/calendar/token";
 import { loadMyOpenDebtCents } from "@/lib/api/settlement";
 import { parseCarry, settleWithKasse } from "@/lib/settlement/calculate";
 import type { SessionPayload } from "@/lib/auth/session";
@@ -280,12 +282,17 @@ export async function loadGroupState(session: SessionPayload, opts: GroupStateOp
     impulse = await getDailyImpulse(group.id, facts, now, opts.schedule);
   }
 
+  const coffeeTimes = parseCoffeeTimes(group.coffee_times);
+  const calendar = calendarLinks(group.slug, group.id);
+
   const tips = buildTips({
     appUrl: appBaseUrl(),
     slug: group.slug,
     tasks,
     forecast,
     bestSlot: plan.best,
+    fixedTimesSentence: coffeeTimesSentence(coffeeTimes),
+    calendarUrl: calendar.https_url,
     impulse,
     recommendations: getPublicRecommendations(),
   });
@@ -313,6 +320,8 @@ export async function loadGroupState(session: SessionPayload, opts: GroupStateOp
       },
       my_open_debt_cents: myOpenDebtCents,
       kasse_cents: kasseCents,
+      coffee_times: coffeeTimes,
+      calendar,
       members: memberList.map((m) => ({ id: m.id, name: m.name, role: m.role })),
       events: recentEvents,
       products: productList,

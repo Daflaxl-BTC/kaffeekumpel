@@ -5,6 +5,8 @@
  * den die native iOS-App dekodiert.
  */
 
+import type { CoffeeTime } from "@/lib/calendar/times";
+import type { CalendarLinks } from "@/lib/calendar/token";
 import type { EventType, MemberBalance, Transfer } from "@/lib/settlement/calculate";
 import type { CleaningStatus } from "@/lib/cleaning";
 import type { ApiTask } from "@/lib/bounty/types";
@@ -28,6 +30,8 @@ export interface GroupRow {
   beans_price_cents_per_kg?: number | null;
   grams_per_cup?: number | null;
   extras_cents_per_cup?: number | null;
+  /** Feste Kaffeezeiten (20261218100000_coffee_times.sql); roh aus der Datenbank, siehe parseCoffeeTimes. */
+  coffee_times?: unknown;
 }
 
 export interface MemberRow {
@@ -102,6 +106,10 @@ export interface GroupSnapshot {
   my_open_debt_cents: number;
   /** Kassenbestand in Cents (0 = leer). Liegt bei der Person, die die Kasse verwahrt. */
   kasse_cents: number;
+  /** Feste Kaffeezeiten der Kasse (leer = keine eingetragen). */
+  coffee_times: CoffeeTime[];
+  /** Adressen des Kalenderabos dieser Kasse. Geheim: Wer sie kennt, sieht Name der Kasse und Kaffeezeiten. */
+  calendar: CalendarLinks;
   members: PublicMember[];
   events: EventRow[];
   products: ProductRow[];

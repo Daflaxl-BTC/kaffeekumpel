@@ -11,6 +11,9 @@ function localHref(url: string): { href: string; external: boolean } {
   try {
     const u = new URL(url);
     if (u.pathname.startsWith("/r/")) return { href: u.pathname, external: true };
+    // Kalenderabo: Im Web führt der Hinweis zu den Kaffeezeiten mit allen Abo-Wegen (die App öffnet die Adresse selbst).
+    const cal = /^\/api\/cal\/([^/]+)\//.exec(u.pathname);
+    if (cal) return { href: `/g/${cal[1]}/vorrat#kaffeezeiten`, external: false };
     if (u.pathname.startsWith("/api/") || u.pathname.startsWith("/g/")) {
       return { href: u.pathname + u.search, external: false };
     }
