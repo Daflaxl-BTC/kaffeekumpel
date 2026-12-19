@@ -167,6 +167,8 @@ export async function loadMyOpenDebtCents(sb: ReturnType<typeof supabaseService>
 
 /** Lesezustand des aktuellen Abrechnungszeitraums, geteilt von Schnittstelle und Website. */
 export async function getSettlementSnapshot(session: SessionPayload): Promise<SettlementSnapshot> {
+  // Auch Lesen nur für aktive Mitglieder: Die Abrechnung zeigt Namen und PayPal-Links.
+  await assertActiveMember(session);
   const period = await loadCurrentPeriod(session.slug);
   return presentPeriod(period, session.member_id, await loadOpenDebts(period.sb, period.allMembers, period.group.currency));
 }
@@ -209,6 +211,89 @@ export function presentPeriod(period: CurrentPeriod, meId: string, openDebts: Op
   };
 }
 
+/** PostgreSQL: Verletzung eines eindeutigen Index. */
+const UNIQUE_VIOLATION = "23505";
+
+/** Fehlt die Datenbankfunktion (Migration 20261219100000 nicht eingespielt)? */
+export function isMissingFunction(code: string | undefined): boolean {
+  return code === "PGRST202" || code === "42883";
+}
+
+/** Fehlt die Spalte carry (Migration 20261213100400 nicht eingespielt)? */
+function isMissingColumn(code: string | undefined): boolean {
+  return code === "42703" || code === "PGRST204";
+}
+
+const ALREADY_SETTLED = () =>
+  new ApiError(409, "already_settled", "Diese Abrechnung wurde gerade schon abgeschlossen.");
+const MIGRATION_MISSING = () =>
+  new ApiError(500, "migration_missing", "Die Abrechnung ist gerade nicht möglich. Bitte melde dich beim Support.");
+
+interface SettlementWrite {
+  group_id: string;
+  finalized_by_id: string;
+  covered_from: string;
+  covered_to: string;
+  carry: CarryEntry[];
+  transfers: { from_member_id: string; to_member_id: string; amount_cents: number }[];
+}
+
+/**
+ * Schreibt Abrechnung und Überweisungen: einmal und ganz oder gar nicht.
+ *
+ * Normalfall: die Datenbankfunktion finalize_settlement (eine Transaktion). Ein
+ * zweiter gleichzeitiger Abschluss scheitert am eindeutigen Index und wird zu 409.
+ *
+ * Fehlt die Funktion noch, schreiben wir wie früher in zwei Schritten, nehmen
+ * die Abrechnung aber wieder zurück, wenn die Überweisungen scheitern. So bleibt
+ * nie ein geschlossener Zeitraum ohne Überweisungen stehen.
+ */
+async function writeSettlement(sb: ReturnType<typeof supabaseService>, w: SettlementWrite): Promise<string> {
+  const rpc = await sb.rpc("finalize_settlement", {
+    p_group_id: w.group_id,
+    p_finalized_by: w.finalized_by_id,
+    p_covered_from: w.covered_from,
+    p_covered_to: w.covered_to,
+    p_carry: w.carry,
+    p_transfers: w.transfers,
+  });
+  if (!rpc.error) {
+    if (typeof rpc.data !== "string") throw new ApiError(500, "settlement_failed", "Settlement fehlgeschlagen");
+    return rpc.data;
+  }
+  if (rpc.error.code === UNIQUE_VIOLATION) throw ALREADY_SETTLED();
+  if (isMissingColumn(rpc.error.code)) throw MIGRATION_MISSING();
+  if (!isMissingFunction(rpc.error.code)) throw new ApiError(500, "settlement_failed", rpc.error.message);
+
+  // Übergang ohne Datenbankfunktion.
+  const { data: settlement, error: sErr } = await sb
+    .from("settlements")
+    .insert({
+      group_id: w.group_id,
+      finalized_by_id: w.finalized_by_id,
+      covered_from: w.covered_from,
+      covered_to: w.covered_to,
+      carry: w.carry,
+    })
+    .select("id")
+    .single();
+  if (sErr?.code === UNIQUE_VIOLATION) throw ALREADY_SETTLED();
+  // Ohne die Spalte carry lieber abbrechen, als den Kassenbestand stillschweigend zu verlieren.
+  if (isMissingColumn(sErr?.code)) throw MIGRATION_MISSING();
+  if (sErr || !settlement) throw new ApiError(500, "settlement_failed", sErr?.message ?? "Settlement fehlgeschlagen");
+
+  const { error: dErr } = await sb
+    .from("debts")
+    .insert(w.transfers.map((t) => ({ settlement_id: settlement.id, ...t })));
+  if (dErr) {
+    // Eigene, eben angelegte Zeile zurücknehmen: Der Zeitraum bleibt offen und lässt sich erneut abschließen.
+    const { error: undoErr } = await sb.from("settlements").delete().eq("id", settlement.id);
+    if (undoErr) console.error("[settlement] Abrechnung ohne Überweisungen ließ sich nicht zurücknehmen:", settlement.id);
+    throw new ApiError(500, "db_error", dErr.message);
+  }
+  return settlement.id;
+}
+
 /** Schließt den aktuellen Zeitraum ab (nur Admin). */
 export async function finalizeSettlementCore(session: SessionPayload): Promise<{ settlement_id: string; transfers: number }> {
   const coveredTo = new Date();
@@ -228,31 +313,16 @@ export async function finalizeSettlementCore(session: SessionPayload): Promise<{
     throw new ApiError(409, "nothing_to_settle", "Es gibt gerade nichts abzurechnen.");
   }
 
-  const base = {
+  const settlementId = await writeSettlement(sb, {
     group_id: group.id,
     finalized_by_id: session.member_id,
     covered_from: coveredFrom.toISOString(),
     covered_to: coveredTo.toISOString(),
-  };
-  let { data: settlement, error: sErr } = await sb.from("settlements").insert({ ...base, carry }).select("id").single();
-  if (sErr && (sErr.code === "42703" || sErr.code === "PGRST204")) {
-    // Spalte carry fehlt (Migration 20261213100400 nicht eingespielt): Dann lieber
-    // abbrechen, als den Kassenbestand stillschweigend zu verlieren.
-    throw new ApiError(500, "migration_missing", "Die Abrechnung ist gerade nicht möglich. Bitte melde dich beim Support.");
-  }
-  if (sErr || !settlement) throw new ApiError(500, "settlement_failed", sErr?.message ?? "Settlement fehlgeschlagen");
+    carry,
+    transfers,
+  });
 
-  const { error: dErr } = await sb.from("debts").insert(
-    transfers.map((t) => ({
-      settlement_id: settlement!.id,
-      from_member_id: t.from_member_id,
-      to_member_id: t.to_member_id,
-      amount_cents: t.amount_cents,
-    })),
-  );
-  if (dErr) throw new ApiError(500, "db_error", dErr.message);
-
-  return { settlement_id: settlement.id, transfers: transfers.length };
+  return { settlement_id: settlementId, transfers: transfers.length };
 }
 
 /**

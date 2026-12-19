@@ -1,5 +1,5 @@
 import { requireSession, jsonError } from "@/lib/api/http";
-import { loadGroup } from "@/lib/api/context";
+import { loadMemberContext } from "@/lib/api/context";
 import { calendarLinks } from "@/lib/calendar/token";
 
 export const runtime = "nodejs";
@@ -15,7 +15,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   try {
     const { slug } = await params;
     const session = await requireSession(req, slug);
-    const group = await loadGroup(session.slug);
+    const { group } = await loadMemberContext(session);
     return Response.redirect(calendarLinks(group.slug, group.id).https_url, 302);
   } catch (err) {
     return jsonError(err);
