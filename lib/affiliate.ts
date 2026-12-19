@@ -97,6 +97,20 @@ const CATALOG: readonly CatalogEntry[] = [
 export interface AffiliateEnv {
   AWIN_AFFILIATE_ID?: string | undefined;
   AMAZON_PARTNER_TAG?: string | undefined;
+  /**
+   * "true", sobald die iOS-App im Amazon PartnerNet eingetragen und freigegeben
+   * ist. Vorher vergütet Amazon Klicks aus der App nicht, und ein Tag in der App
+   * verstößt gegen die Regeln für mobile Apps. Bis dahin trägt nur das Web den Tag.
+   */
+  AMAZON_TAG_IN_APP?: string | undefined;
+}
+
+/** Wo der Link angezeigt wird: Website oder iOS-App. */
+export type LinkChannel = "web" | "app";
+
+/** Liest den Kanal aus ?via=…; alles außer "app" zählt als Web. */
+export function linkChannel(value: string | null | undefined): LinkChannel {
+  return value === "app" ? "app" : "web";
 }
 
 const AWIN_ID_RE = /^\d{3,12}$/;
@@ -107,7 +121,8 @@ function awinId(env: AffiliateEnv): string | null {
   return v && AWIN_ID_RE.test(v) ? v : null;
 }
 
-function amazonTag(env: AffiliateEnv): string | null {
+function amazonTag(env: AffiliateEnv, channel: LinkChannel): string | null {
+  if (channel === "app" && env.AMAZON_TAG_IN_APP?.trim() !== "true") return null;
   const v = env.AMAZON_PARTNER_TAG?.trim();
   return v && AMAZON_TAG_RE.test(v) ? v : null;
 }
@@ -121,7 +136,7 @@ export interface ResolvedLink {
   tracked: boolean;
 }
 
-function resolveEntry(entry: CatalogEntry, env: AffiliateEnv): ResolvedLink {
+function resolveEntry(entry: CatalogEntry, env: AffiliateEnv, channel: LinkChannel): ResolvedLink {
   if (entry.partner === "roastmarket") {
     const id = awinId(env);
     if (!id) return { id: entry.id, partner: entry.partner, url: entry.target_url, tracked: false };
@@ -130,7 +145,7 @@ function resolveEntry(entry: CatalogEntry, env: AffiliateEnv): ResolvedLink {
       `&awinaffid=${id}&ued=${encodeURIComponent(entry.target_url)}`;
     return { id: entry.id, partner: entry.partner, url, tracked: true };
   }
-  const tag = amazonTag(env);
+  const tag = amazonTag(env, channel);
   if (!tag) return { id: entry.id, partner: entry.partner, url: entry.target_url, tracked: false };
   const u = new URL(entry.target_url);
   u.searchParams.set("tag", tag);
@@ -143,10 +158,11 @@ const LINK_ID_RE = /^[a-z0-9-]{1,60}$/;
 export function resolveAffiliateLink(
   linkId: string,
   env: AffiliateEnv = process.env as AffiliateEnv,
+  channel: LinkChannel = "web",
 ): ResolvedLink | null {
   if (!LINK_ID_RE.test(linkId)) return null;
   const entry = CATALOG.find((e) => e.id === linkId);
-  return entry ? resolveEntry(entry, env) : null;
+  return entry ? resolveEntry(entry, env, channel) : null;
 }
 
 export interface Recommendation {
@@ -157,7 +173,7 @@ export interface Recommendation {
   partner_label: string;
   title: string;
   description: string;
-  /** Interner Zähl-Link, immer /r/<id>. */
+  /** Interner Zähl-Link: /r/<id>, in der App /r/<id>?via=app. */
   href: string;
   /** true → Label "Werbelink" zeigen und rel = SPONSORED_REL setzen. */
   sponsored: boolean;
@@ -165,8 +181,8 @@ export interface Recommendation {
   rel: string;
 }
 
-function toRecommendation(entry: CatalogEntry, env: AffiliateEnv): Recommendation {
-  const link = resolveEntry(entry, env);
+function toRecommendation(entry: CatalogEntry, env: AffiliateEnv, channel: LinkChannel): Recommendation {
+  const link = resolveEntry(entry, env, channel);
   return {
     id: entry.id,
     category: entry.category,
@@ -175,22 +191,26 @@ function toRecommendation(entry: CatalogEntry, env: AffiliateEnv): Recommendatio
     partner_label: PARTNER_LABEL[entry.partner],
     title: entry.title,
     description: entry.description,
-    href: `/r/${entry.id}`,
+    href: channel === "app" ? `/r/${entry.id}?via=app` : `/r/${entry.id}`,
     sponsored: link.tracked,
     rel: link.tracked ? SPONSORED_REL : PLAIN_REL,
   };
 }
 
 /** Kompletter Katalog für die öffentliche Seite /empfehlungen und die Vorratsseite. */
-export function getPublicRecommendations(env: AffiliateEnv = process.env as AffiliateEnv): Recommendation[] {
-  return CATALOG.map((e) => toRecommendation(e, env));
+export function getPublicRecommendations(
+  env: AffiliateEnv = process.env as AffiliateEnv,
+  channel: LinkChannel = "web",
+): Recommendation[] {
+  return CATALOG.map((e) => toRecommendation(e, env, channel));
 }
 
 export function getRecommendationsFor(
   category: AffiliateCategory,
   env: AffiliateEnv = process.env as AffiliateEnv,
+  channel: LinkChannel = "web",
 ): Recommendation[] {
-  return CATALOG.filter((e) => e.category === category).map((e) => toRecommendation(e, env));
+  return CATALOG.filter((e) => e.category === category).map((e) => toRecommendation(e, env, channel));
 }
 
 /** Der Amazon-Pflichtsatz ist nötig, sobald mindestens ein Amazon-Link getrackt ist. */

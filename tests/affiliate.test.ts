@@ -5,6 +5,7 @@ import {
   amazonDisclosureRequired,
   getPublicRecommendations,
   getRecommendationsFor,
+  linkChannel,
   resolveAffiliateLink,
 } from "../lib/affiliate";
 import { buildTips, MAX_TIPS } from "../lib/tips";
@@ -186,5 +187,42 @@ describe("Tipp-Karten", () => {
       expect(`${t.title} ${t.body} ${t.cta_label ?? ""}`).not.toMatch(/[—–]/);
       expect(`${t.title} ${t.body}`.toLowerCase()).not.toMatch(/freitasse|prämie|dankeschön|gutschrift/);
     }
+  });
+});
+
+describe("Partnerlinks in der iOS-App", () => {
+  const TAG = { AWIN_AFFILIATE_ID: "123456", AMAZON_PARTNER_TAG: "kaffeekumpel-21" };
+
+  it("Amazon in der App ohne Freigabe: kein Tag, keine Werbekennzeichnung", () => {
+    const link = resolveAffiliateLink("entkalker-amazon", TAG, "app");
+    expect(link?.tracked).toBe(false);
+    expect(new URL(link!.url).searchParams.get("tag")).toBeNull();
+    const recs = getPublicRecommendations(TAG, "app").filter((r) => r.partner === "amazon");
+    expect(recs.every((r) => !r.sponsored && r.rel === "noopener")).toBe(true);
+    expect(amazonDisclosureRequired(recs)).toBe(false);
+  });
+
+  it("Amazon in der App nach Freigabe: Tag und Pflichtsatz", () => {
+    const env = { ...TAG, AMAZON_TAG_IN_APP: "true" };
+    expect(new URL(resolveAffiliateLink("entkalker-amazon", env, "app")!.url).searchParams.get("tag")).toBe("kaffeekumpel-21");
+    expect(amazonDisclosureRequired(getPublicRecommendations(env, "app"))).toBe(true);
+  });
+
+  it("Web bleibt getrackt, Awin auch in der App", () => {
+    expect(resolveAffiliateLink("entkalker-amazon", TAG, "web")?.tracked).toBe(true);
+    expect(resolveAffiliateLink("entkalker-amazon", TAG)?.tracked).toBe(true);
+    expect(resolveAffiliateLink("bohnen-roastmarket", TAG, "app")?.tracked).toBe(true);
+  });
+
+  it("App-Links tragen ?via=app, Web-Links nicht", () => {
+    expect(getPublicRecommendations(TAG, "app").every((r) => r.href === `/r/${r.id}?via=app`)).toBe(true);
+    expect(getPublicRecommendations(TAG).every((r) => r.href === `/r/${r.id}`)).toBe(true);
+  });
+
+  it("Kanal aus der Adresse: nur 'app' zählt als App", () => {
+    expect(linkChannel("app")).toBe("app");
+    expect(linkChannel("APP")).toBe("web");
+    expect(linkChannel(null)).toBe("web");
+    expect(linkChannel("web")).toBe("web");
   });
 });
