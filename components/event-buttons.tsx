@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { CoffeeButton } from "@/components/brand/coffee-button";
 import { tapEvent } from "@/app/g/[slug]/actions";
 import { formatEuro } from "@/lib/utils";
+import { showMoment } from "@/components/moments";
 
 interface Props {
   slug: string;
@@ -39,10 +40,13 @@ export function EventButtons({ slug, coffeePriceCents, currency, bountyEnabled =
     setActiveTap(type);
     // Sofortige Rückmeldung (optimistisch); bei Fehler wird sie zurückgenommen.
     setJustDone(type);
+    // Der Moment startet sofort mit dem Tipp, nicht erst nach der Antwort des Servers.
+    if (type === "refill") showMoment("refill");
+    if (type === "cleaning") showMoment("clean");
     startTransition(async () => {
       try {
         await tapEvent({ slug, type });
-        toast.success(SUCCESS_TEXT[type]);
+        if (type === "coffee") toast.success(SUCCESS_TEXT[type]);
         setTimeout(() => setJustDone((prev) => (prev === type ? null : prev)), 1600);
       } catch {
         setJustDone(null);

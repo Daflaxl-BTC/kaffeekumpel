@@ -53,6 +53,10 @@ function extractText(response: Anthropic.Message): string {
         .trim()
         .replace(/^["'`]+|["'`]+$/g, "")
         .replace(/\s+/g, " ")
+        // Gedankenstriche zwischen Satzteilen werden zum Komma; Bereiche wie "1–2" bleiben lesbar.
+        .replace(/\s[–—]\s/g, ", ")
+        .replace(/(\d)[–—](\d)/g, "$1 bis $2")
+        .replace(/[–—]/g, "-")
         .trim();
     }
   }
@@ -94,17 +98,17 @@ function fallbackFunFact(input: RecapInput): string {
   const peak = input.stats.peak_day;
   if (peak) {
     const day = parseInt(peak.date.slice(-2), 10);
-    return `Am ${day}. wart ihr besonders aktiv – ${peak.coffees} Tassen an diesem Tag.`;
+    return `Am ${day}. wart ihr besonders aktiv: ${peak.coffees} Tassen an diesem Tag.`;
   }
-  return `Zusammen ${input.stats.total_coffees} Tassen – die Maschine dankt.`;
+  return `Zusammen ${input.stats.total_coffees} Tassen. Die Maschine dankt.`;
 }
 
 function fallbackMemberComment(m: RecapMember): string {
   if (m.coffees === 0) {
-    return `${m.name}, du hast diesen Zeitraum ohne eine einzige Tasse überstanden – Respekt.`;
+    return `${m.name}, du hast diesen Zeitraum ohne eine einzige Tasse überstanden. Respekt.`;
   }
   if (m.archetype === "supply_hero") {
-    return `${m.name}, dein Einkaufs-Beitrag hält die Runde am Laufen – danke für's Mitdenken.`;
+    return `${m.name}, dein Einkaufs-Beitrag hält die Runde am Laufen. Danke fürs Mitdenken.`;
   }
   return `${m.name}, ${m.coffees} Tassen in diesem Zeitraum. Solide.`;
 }

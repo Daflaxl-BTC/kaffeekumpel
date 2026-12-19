@@ -1,13 +1,16 @@
 /**
- * NFC-/QR-Schilder (SPEC 2.2): feste Adresse https://kaffeekumpel.eu/n/<code>.
+ * NFC-/QR-Schilder (SPEC 2.2): feste Adresse https://www.kaffeekumpel.eu/n/<code>.
+ * Mit www, weil nur dort die Datei für Universal Links ohne Weiterleitung liegt.
  *
  * code: 8 Zeichen Crockford-Base32, Großbuchstaben, ohne I, L, O, U.
  * 32^8 ≈ 1,1 Billionen Möglichkeiten: nicht erratbar, trotzdem abtippbar.
  */
 
+import { SITE_URL } from "@/lib/site";
+
 export const TAG_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 export const TAG_CODE_LENGTH = 8;
-export const TAG_BASE_URL = "https://kaffeekumpel.eu";
+export const TAG_BASE_URL = SITE_URL;
 
 const TAG_RE = /^[0-9A-HJKMNP-TV-Z]{8}$/;
 

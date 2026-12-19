@@ -98,7 +98,7 @@ describe("Tag-Codes prüfen", () => {
   });
 
   it("baut die feste Adresse", () => {
-    expect(tagUrl("H3K7QP2M")).toBe("https://kaffeekumpel.eu/n/H3K7QP2M");
+    expect(tagUrl("H3K7QP2M")).toBe("https://www.kaffeekumpel.eu/n/H3K7QP2M");
     expect(tagUrl("H3K7QP2M", "http://localhost:3000/")).toBe("http://localhost:3000/n/H3K7QP2M");
   });
 });
@@ -124,7 +124,7 @@ describe("Ausgabe für Datenbank und Hersteller", () => {
 
   it("CSV hat Kopfzeile code,url und eine Zeile je Code", () => {
     expect(buildTagCsv(codes)).toBe(
-      "code,url\nH3K7QP2M,https://kaffeekumpel.eu/n/H3K7QP2M\n00000001,https://kaffeekumpel.eu/n/00000001\n",
+      "code,url\nH3K7QP2M,https://www.kaffeekumpel.eu/n/H3K7QP2M\n00000001,https://www.kaffeekumpel.eu/n/00000001\n",
     );
   });
 });

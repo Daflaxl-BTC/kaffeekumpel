@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { readSessionCookie } from "@/lib/auth/session";
 import { finalizeSettlementCore, markDebtPaidCore } from "@/lib/api/settlement";
+import { ApiError } from "@/lib/api/http";
 
 const FinalizeSchema = z.object({ slug: z.string().min(6).max(6) });
 
@@ -23,15 +24,21 @@ const MarkPaidSchema = z.object({
   debtId: z.string().uuid(),
 });
 
-export async function markDebtAsPaid(formData: FormData) {
-  const input = MarkPaidSchema.parse({
-    slug: formData.get("slug"),
-    debtId: formData.get("debtId"),
-  });
-  const session = await readSessionCookie(input.slug);
+/** Offene Überweisung abhaken: als zahlende Person ("habe überwiesen") oder als empfangende ("habe erhalten"). */
+export async function markDebtAsPaid(input: { slug: string; debtId: string }) {
+  const { slug, debtId } = MarkPaidSchema.parse(input);
+  const session = await readSessionCookie(slug);
   if (!session) throw new Error("Nicht eingeloggt");
 
-  await markDebtPaidCore(session, input.debtId);
+  try {
+    await markDebtPaidCore(session, debtId);
+  } catch (err) {
+    // Server-Actions geben in der Produktion keine Fehlertexte weiter; deshalb als Rückgabewert.
+    if (err instanceof ApiError) return { ok: false as const, message: err.message };
+    throw err;
+  }
 
-  revalidatePath(`/g/${input.slug}/settlement`);
+  revalidatePath(`/g/${slug}/settlement`);
+  revalidatePath(`/g/${slug}`);
+  return { ok: true as const };
 }

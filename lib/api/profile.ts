@@ -9,6 +9,7 @@ import { supabaseService } from "@/lib/supabase/server";
 import { normalizePaypalHandle, isValidPaypalHandle } from "@/lib/settlement/paypal";
 import type { SessionPayload } from "@/lib/auth/session";
 import { ApiError } from "@/lib/api/http";
+import { NOT_A_MEMBER } from "@/lib/api/context";
 
 export const ProfileSchema = z.object({
   name: z.string().min(1).max(50),
@@ -52,9 +53,11 @@ export async function saveProfileCore(
     .from("members")
     .update(patch)
     .eq("id", session.member_id)
+    .eq("active", true)
     .select("name, email, paypal_handle")
-    .single();
+    .maybeSingle();
   if (error) throw new ApiError(500, "db_error", error.message);
+  if (!data) throw new ApiError(401, "unauthenticated", NOT_A_MEMBER);
 
   const row = data as { name: string; email: string | null; paypal_handle: string | null };
   return { name: row.name, email: row.email, paypal_handle: row.paypal_handle };

@@ -39,6 +39,10 @@ export interface TipsInput {
   tasks: ApiTask[];
   forecast: BeanForecast | null;
   bestSlot: CoffeeSlot | null;
+  /** Feste Kaffeezeiten als Satz ("Feste Kaffeezeit: werktags um 9:30 Uhr"); gewinnt gegen die übliche Zeit. */
+  fixedTimesSentence?: string | null;
+  /** https-Adresse des Kalenderabos. */
+  calendarUrl?: string | null;
   impulse: string | null;
   recommendations: Recommendation[];
 }
@@ -144,14 +148,14 @@ export function buildTips(input: TipsInput): Tip[] {
     if (t) tips.push(t);
   }
 
-  if (input.bestSlot) {
+  if (input.fixedTimesSentence || input.bestSlot) {
     tips.push({
       id: "coffee_time",
       kind: "planner",
       title: "Kaffeerunde",
-      body: plannerSentence(input.bestSlot),
+      body: input.fixedTimesSentence ?? plannerSentence(input.bestSlot!),
       cta_label: "In den Kalender",
-      cta_url: absolute(input.appUrl, `/api/v1/groups/${input.slug}/planner.ics`),
+      cta_url: input.calendarUrl ?? absolute(input.appUrl, `/api/v1/groups/${input.slug}/planner.ics`),
       sponsored: false,
       disclosure: null,
     });

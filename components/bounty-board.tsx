@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { showMoment } from "@/components/moments";
 import { Button } from "@/components/ui/button";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { CupGlyph } from "@/components/brand/cup-glyph";
@@ -85,13 +86,13 @@ export function BountyBoard({ slug, tasks, meId, isAdmin, coffeePriceCents, curr
       }
       setConfirmId(null);
       if (res.donated_cups > 0) {
-        toast.success(`Danke! Du hast der Kasse ${formatCups(res.donated_cups)} geschenkt.`);
+        showMoment("clean", { sub: `Du hast der Kasse ${formatCups(res.donated_cups)} geschenkt.` });
       } else if (res.reward_cups > 0) {
-        toast.success(
-          `Danke! ${formatCups(res.reward_cups)} gutgeschrieben (${formatEuro(res.reward_cents, currency)}).`,
-        );
+        showMoment("clean", {
+          sub: `${formatCups(res.reward_cups)} gutgeschrieben (${formatEuro(res.reward_cents, currency)}).`,
+        });
       } else {
-        toast.success("Erledigt. Danke dir!");
+        showMoment("clean");
       }
     });
 

@@ -1,19 +1,19 @@
 import type { Metadata, Viewport } from "next";
 import { Toaster } from "sonner";
+import { MomentHost } from "@/components/moments";
 import { Analytics } from "@vercel/analytics/next";
 import { vercelAnalyticsEnabled } from "@/lib/hosting";
+import { SITE_URL, siteUrl } from "@/lib/site";
 // Schriften liegen im eigenen Bundle (fontsource), kein Abruf bei Google.
 import "@fontsource-variable/fraunces/full.css";
 import "@fontsource-variable/instrument-sans/wght.css";
 import "./globals.css";
 
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://kaffeekumpel.eu";
-
 function metadataBase(): URL {
   try {
-    return new URL(APP_URL);
+    return new URL(siteUrl());
   } catch {
-    return new URL("https://kaffeekumpel.eu");
+    return new URL(SITE_URL);
   }
 }
 
@@ -84,6 +84,7 @@ export default function RootLayout({
     <html lang="de">
       <body className="min-h-screen font-sans antialiased">
         {children}
+        <MomentHost />
         <Toaster
           position="top-center"
           closeButton

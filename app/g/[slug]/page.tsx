@@ -28,6 +28,8 @@ export default async function GroupPage({
     state = await loadGroupState(session, { now, schedule: (job) => after(job) });
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) notFound();
+    // Kasse verlassen: das alte Cookie gilt nicht mehr, also zum Beitritt.
+    if (err instanceof ApiError && err.status === 401) redirect(`/g/${slug}/join`);
     throw err;
   }
   const { snapshot } = state;

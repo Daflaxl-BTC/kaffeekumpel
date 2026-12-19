@@ -5,6 +5,8 @@
  * den die native iOS-App dekodiert.
  */
 
+import type { CoffeeTime } from "@/lib/calendar/times";
+import type { CalendarLinks } from "@/lib/calendar/token";
 import type { EventType, MemberBalance, Transfer } from "@/lib/settlement/calculate";
 import type { CleaningStatus } from "@/lib/cleaning";
 import type { ApiTask } from "@/lib/bounty/types";
@@ -28,6 +30,8 @@ export interface GroupRow {
   beans_price_cents_per_kg?: number | null;
   grams_per_cup?: number | null;
   extras_cents_per_cup?: number | null;
+  /** Feste Kaffeezeiten (20261218100000_coffee_times.sql); roh aus der Datenbank, siehe parseCoffeeTimes. */
+  coffee_times?: unknown;
 }
 
 export interface MemberRow {
@@ -98,6 +102,14 @@ export interface GroupSnapshot {
   group: GroupBlock;
   /** Eigenes Mitglied. E-Mail und PayPal-Name gibt es nur hier, nie in `members`. */
   me: { member_id: string; name: string; role: "admin" | "member"; email: string | null; paypal_handle: string | null };
+  /** Was ich aus abgeschlossenen Abrechnungen noch zu überweisen habe (Summe in Cents, 0 = nichts offen). */
+  my_open_debt_cents: number;
+  /** Kassenbestand in Cents (0 = leer). Liegt bei der Person, die die Kasse verwahrt. */
+  kasse_cents: number;
+  /** Feste Kaffeezeiten der Kasse (leer = keine eingetragen). */
+  coffee_times: CoffeeTime[];
+  /** Adressen des Kalenderabos dieser Kasse. Geheim: Wer sie kennt, sieht Name der Kasse und Kaffeezeiten. */
+  calendar: CalendarLinks;
   members: PublicMember[];
   events: EventRow[];
   products: ProductRow[];
@@ -116,9 +128,36 @@ export interface SettlementTransfer extends Transfer {
   paypal_url: string | null;
 }
 
+/** Überweisung aus einer abgeschlossenen Abrechnung, die noch nicht als bezahlt markiert ist. */
+export interface OpenDebt {
+  id: string;
+  from_member_id: string;
+  to_member_id: string;
+  from_name: string;
+  to_name: string;
+  amount_cents: number;
+  /** paypal.me-Link zum Bezahlen, falls die empfangende Person einen PayPal-Namen hinterlegt hat. */
+  paypal_url: string | null;
+  created_at: string;
+}
+
 export interface SettlementSnapshot {
   covered_from: string;
   balances: (MemberBalance & { name: string })[];
   transfers: SettlementTransfer[];
+  /** Offene Überweisungen aus früheren, abgeschlossenen Abrechnungen der Kasse. */
+  open_debts: OpenDebt[];
+  /**
+   * Kassenbestand: Überschuss bleibt in der Kasse und liegt bei der Person, die sie
+   * verwahrt. `cents` gilt jetzt, `after_cents` nach einem Abschluss mit den gezeigten Überweisungen.
+   */
+  kasse: {
+    cents: number;
+    holder_id: string | null;
+    holder_name: string | null;
+    after_cents: number;
+    holder_after_id: string | null;
+    holder_after_name: string | null;
+  };
   is_admin: boolean;
 }

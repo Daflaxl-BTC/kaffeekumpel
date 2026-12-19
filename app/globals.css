@@ -318,3 +318,242 @@ a,
     transform: none;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Momente: kurze Vollbild-Rückmeldungen (components/moments.tsx).
+   Nur transform und opacity, damit sie auf jedem Gerät flüssig laufen.
+   --------------------------------------------------------------------------- */
+.kk-moment {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  cursor: pointer;
+  background: rgba(42, 26, 15, 0.78);
+  animation: kk-m-backdrop var(--kk-m-ms, 1700ms) ease-out both;
+}
+.kk-moment-round { --kk-m-ms: 2000ms; }
+.kk-moment-purchase { --kk-m-ms: 1800ms; }
+.kk-moment-refill { background: rgba(42, 26, 15, 0.55); }
+.kk-moment-quiet { background: rgba(42, 26, 15, 0.6); }
+@keyframes kk-m-backdrop {
+  0% { opacity: 0; }
+  10%, 82% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.kk-m-text {
+  position: relative;
+  z-index: 3;
+  padding: 2.2rem 2.4rem;
+  text-align: center;
+  color: #f7f1e8;
+  /* Weicher dunkler Grund, damit die Zeile auch über Wasser und Scheinen lesbar bleibt. */
+  background: radial-gradient(closest-side, rgba(42, 26, 15, 0.72), rgba(42, 26, 15, 0.42) 62%, transparent);
+  animation: kk-m-text-in 520ms cubic-bezier(0.2, 0.8, 0.3, 1.25) 180ms both;
+}
+.kk-m-title {
+  font-size: clamp(2.25rem, 9vw, 4rem);
+  font-weight: 600;
+  line-height: 1.05;
+  text-shadow: 0 2px 18px rgba(42, 26, 15, 0.55);
+}
+.kk-m-sub {
+  margin-top: 0.6rem;
+  font-size: 1.0625rem;
+  color: #efe5d6;
+  text-shadow: 0 1px 10px rgba(42, 26, 15, 0.6);
+}
+@keyframes kk-m-text-in {
+  from { opacity: 0; transform: translateY(18px) scale(0.92); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Kaffee-Alarm: warme Rundumleuchte und eine Trompete, die schmettert. */
+.kk-m-beacon {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 220vmax;
+  height: 220vmax;
+  margin: -110vmax 0 0 -110vmax;
+  background: conic-gradient(from 0deg, transparent 0 62%, rgba(217, 164, 65, 0.42) 74%, rgba(181, 98, 45, 0.55) 80%, transparent 90%);
+  animation: kk-m-beacon 1000ms linear 2 both;
+}
+@keyframes kk-m-beacon {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.kk-m-horn {
+  position: absolute;
+  left: 50%;
+  top: 18%;
+  z-index: 2;
+  margin-left: -6.5rem;
+  animation: kk-m-horn-in 420ms cubic-bezier(0.2, 0.8, 0.3, 1.35) both;
+}
+.kk-m-trumpet {
+  transform-origin: 20% 60%;
+  animation: kk-m-toot 260ms ease-in-out 420ms 5 both;
+}
+@keyframes kk-m-horn-in {
+  from { opacity: 0; transform: translateX(-60vw) rotate(-24deg); }
+  to { opacity: 1; transform: rotate(-8deg); }
+}
+@keyframes kk-m-toot {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  50% { transform: scale(1.08) rotate(-4deg); }
+}
+.kk-m-blast {
+  position: absolute;
+  left: 84%;
+  top: 50%;
+  width: 2.6rem;
+  height: 2.6rem;
+  margin-top: -1.3rem;
+  border: 0.45rem solid transparent;
+  border-right-color: #f7f1e8;
+  border-radius: 50%;
+  opacity: 0;
+  animation: kk-m-blast 520ms ease-out 3 both;
+}
+.kk-m-blast-1 { animation-delay: 420ms; }
+.kk-m-blast-2 { animation-delay: 560ms; width: 4rem; height: 4rem; margin-top: -2rem; }
+.kk-m-blast-3 { animation-delay: 700ms; width: 5.4rem; height: 5.4rem; margin-top: -2.7rem; }
+@keyframes kk-m-blast {
+  0% { opacity: 0; transform: translateX(-0.6rem) scale(0.8); }
+  30% { opacity: 0.95; }
+  100% { opacity: 0; transform: translateX(2.2rem) scale(1.1); }
+}
+.kk-moment-quiet .kk-m-horn { top: 24%; transform: scale(0.8); }
+
+/* Nachgefüllt: Wasser steigt einmal durchs Bild und läuft wieder ab. */
+.kk-m-water {
+  position: absolute;
+  left: -5%;
+  right: -5%;
+  top: 0;
+  height: 130%;
+  animation: kk-m-water 1700ms cubic-bezier(0.3, 0.1, 0.3, 1) both;
+}
+.kk-m-wave {
+  display: block;
+  width: 100%;
+  height: 80px;
+  animation: kk-m-wave 850ms ease-in-out infinite alternate;
+}
+.kk-m-water-body {
+  height: calc(100% - 80px);
+  margin-top: -1px;
+  background: linear-gradient(180deg, #8fb7c6 0%, #6f9db0 55%, #5a8799 100%);
+  opacity: 0.94;
+}
+@keyframes kk-m-water {
+  0% { transform: translateY(100%); }
+  42%, 58% { transform: translateY(-12%); }
+  100% { transform: translateY(100%); }
+}
+@keyframes kk-m-wave {
+  from { transform: translateX(-3%); }
+  to { transform: translateX(3%); }
+}
+.kk-m-drop {
+  position: absolute;
+  top: -5%;
+  z-index: 2;
+  width: 0.7rem;
+  height: 1.05rem;
+  border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+  background: #d6e8ee;
+  opacity: 0;
+  animation: kk-m-drop 900ms ease-in both;
+}
+@keyframes kk-m-drop {
+  0% { opacity: 0; transform: translateY(0) scale(0.7); }
+  20% { opacity: 0.95; }
+  100% { opacity: 0; transform: translateY(70vh) scale(1); }
+}
+
+/* Geputzt: ein Glanzband läuft einmal um den ganzen Bildschirm, Funkeln bleibt zurück. */
+.kk-m-ring {
+  position: absolute;
+  inset: 0;
+  padding: 14px;
+  overflow: hidden;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+.kk-m-ring-sweep {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 240vmax;
+  height: 240vmax;
+  margin: -120vmax 0 0 -120vmax;
+  background: conic-gradient(from 0deg, transparent 0 55%, rgba(247, 241, 232, 0.55) 70%, #fffcf7 84%, #d6e8ee 92%, transparent 100%);
+  animation: kk-m-sweep 1200ms cubic-bezier(0.4, 0.1, 0.3, 1) both;
+}
+@keyframes kk-m-sweep {
+  from { transform: rotate(-90deg); }
+  to { transform: rotate(300deg); }
+}
+.kk-m-spark {
+  position: absolute;
+  z-index: 2;
+  width: 1.6rem;
+  height: 1.6rem;
+  background: #fffcf7;
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+  opacity: 0;
+  animation: kk-m-spark 620ms ease-out both;
+}
+@keyframes kk-m-spark {
+  0% { opacity: 0; transform: scale(0.2) rotate(0deg); }
+  45% { opacity: 1; transform: scale(1.15) rotate(40deg); }
+  100% { opacity: 0; transform: scale(0.6) rotate(80deg); }
+}
+
+/* Einkauf: frei gestaltete Scheine flattern durchs Bild (keine echten Banknoten). */
+.kk-m-note {
+  position: absolute;
+  top: -12%;
+  display: grid;
+  place-items: center;
+  width: 4.6rem;
+  height: 2.5rem;
+  border-radius: 0.4rem;
+  background: #e9dcc3;
+  box-shadow: inset 0 0 0 2px #b5622d, inset 0 0 0 6px #efe5d6;
+  opacity: 0;
+  animation: kk-m-note 1400ms cubic-bezier(0.3, 0.2, 0.6, 1) both;
+}
+.kk-m-note:nth-child(odd) { background: #dfe6d5; box-shadow: inset 0 0 0 2px #6e8b6a, inset 0 0 0 6px #eef1e6; }
+.kk-m-note-coin {
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 50%;
+  background: #b5622d;
+  opacity: 0.85;
+}
+.kk-m-note:nth-child(odd) .kk-m-note-coin { background: #6e8b6a; }
+@keyframes kk-m-note {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(-18deg); }
+  12% { opacity: 1; }
+  50% { transform: translate3d(2.4rem, 58vh, 0) rotate(160deg); }
+  100% { opacity: 0.9; transform: translate3d(-1.6rem, 118vh, 0) rotate(330deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kk-m-beacon,
+  .kk-m-horn,
+  .kk-m-water,
+  .kk-m-drop,
+  .kk-m-ring,
+  .kk-m-spark,
+  .kk-m-note {
+    display: none;
+  }
+}

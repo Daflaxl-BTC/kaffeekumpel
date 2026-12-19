@@ -20,6 +20,7 @@
  */
 
 import { NextResponse } from "next/server";
+import { SITE_URL } from "@/lib/site";
 import { optionalSession } from "@/lib/api/http";
 import { isValidSlug } from "@/lib/slug";
 import { buildRecapInput } from "@/lib/recap/aggregate";
@@ -70,7 +71,7 @@ export async function GET(
   // QR-Code und die Footer-URL müssen unabhängig vom Deploy-Host immer auf
   // die Produktions-Domain zeigen, sonst friert ein Vercel-Preview-Host
   // dauerhaft im PDF ein.
-  const appUrl = "https://kaffeekumpel.eu";
+  const appUrl = SITE_URL;
 
   let recap;
   try {

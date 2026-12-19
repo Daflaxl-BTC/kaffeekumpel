@@ -8,10 +8,14 @@ import { z } from "zod";
 import { supabaseService } from "@/lib/supabase/server";
 import { generateSlug } from "@/lib/slug";
 import { computeCleaningStatus } from "@/lib/cleaning";
-import { computeSettlement } from "@/lib/settlement/calculate";
+import { siteUrl } from "@/lib/site";
+import { coffeeTimesSentence, parseCoffeeTimes } from "@/lib/calendar/times";
+import { calendarLinks } from "@/lib/calendar/token";
+import { loadMyOpenDebtCents } from "@/lib/api/settlement";
+import { parseCarry, settleWithKasse } from "@/lib/settlement/calculate";
 import type { SessionPayload } from "@/lib/auth/session";
 import { ApiError } from "@/lib/api/http";
-import { loadGroup, toGroupBlock } from "@/lib/api/context";
+import { loadGroup, toGroupBlock, NOT_A_MEMBER } from "@/lib/api/context";
 import { loadEventsAfter, normalizeEvent } from "@/lib/api/events-load";
 import { initBountyForNewGroup } from "@/lib/bounty/seed";
 import { listTasks } from "@/lib/bounty/store";
@@ -106,7 +110,8 @@ export async function joinGroupCore(input: JoinInput): Promise<SessionPayload> {
       .select("id, name")
       .eq("id", input.existingMemberId)
       .eq("group_id", group.id)
-      .single();
+      .eq("active", true)
+      .maybeSingle();
     if (!member) throw new ApiError(404, "member_not_found", "Mitglied nicht gefunden");
     memberId = member.id;
     memberName = member.name;
@@ -149,8 +154,7 @@ export async function listPublicMembers(slug: string): Promise<{ name: string; m
 
 /** Basisadresse für absolute Links in API-Antworten. */
 export function appBaseUrl(env: Record<string, string | undefined> = process.env): string {
-  const v = env.NEXT_PUBLIC_APP_URL?.trim();
-  return v && /^https?:\/\//.test(v) ? v.replace(/\/+$/, "") : "https://kaffeekumpel.eu";
+  return siteUrl(env);
 }
 
 export interface GroupState {
@@ -185,19 +189,21 @@ export async function loadGroupState(session: SessionPayload, opts: GroupStateOp
   const bountyEnabled = group.bounty_enabled === true;
   const windowStart = new Date(now.getTime() - KONTO_WINDOW_DAYS * DAY_MS).toISOString();
 
-  const [membersRes, productsRes, recentRes, lastSettlementRes, windowEvents, taskRows] = await Promise.all([
+  const [membersRes, productsRes, recentRes, lastSettlementRes, windowEvents, taskRows, myOpenDebtCents] = await Promise.all([
     sb.from("members").select("*").eq("group_id", group.id).eq("active", true).order("created_at", { ascending: true }),
     sb.from("products").select("*").eq("group_id", group.id).order("name"),
     sb.from("events").select("*").eq("group_id", group.id).order("created_at", { ascending: false }).limit(30),
     sb
       .from("settlements")
-      .select("covered_to")
+      // "*": carry gibt es erst nach 20261213100400_settlement_carry.sql.
+      .select("*")
       .eq("group_id", group.id)
       .order("finalized_at", { ascending: false })
       .limit(1)
       .maybeSingle(),
     loadEventsAfter(sb, group.id, windowStart),
     bountyEnabled ? listTasks(group.id) : Promise.resolve(null),
+    loadMyOpenDebtCents(sb, session.member_id),
   ]);
 
   const memberList = (membersRes.data ?? []) as MemberRow[];
@@ -225,12 +231,14 @@ export async function loadGroupState(session: SessionPayload, opts: GroupStateOp
   );
 
   const coveredFromMs = Date.parse(coveredFrom);
-  const { balances } = computeSettlement(
+  // Persönliche Stände samt Übertrag aus der letzten Abrechnung; der Kassenbestand zählt nicht dazu.
+  const { balances, kasse_cents: kasseCents } = settleWithKasse(
     allEvents
       .filter((e) => Date.parse(e.created_at) > coveredFromMs)
       .map((e) => ({ member_id: e.member_id, type: e.type, cost_cents: e.cost_cents, reward_cents: e.reward_cents })),
     group.coffee_price_cents,
     memberList.map((m) => m.id),
+    { carry: parseCarry((lastSettlementRes.data as { carry?: unknown } | null)?.carry) },
   );
 
   const names = new Map(memberList.map((m) => [m.id, m.name]));
@@ -274,17 +282,25 @@ export async function loadGroupState(session: SessionPayload, opts: GroupStateOp
     impulse = await getDailyImpulse(group.id, facts, now, opts.schedule);
   }
 
+  const coffeeTimes = parseCoffeeTimes(group.coffee_times);
+  const calendar = calendarLinks(group.slug, group.id);
+
   const tips = buildTips({
     appUrl: appBaseUrl(),
     slug: group.slug,
     tasks,
     forecast,
     bestSlot: plan.best,
+    fixedTimesSentence: coffeeTimesSentence(coffeeTimes),
+    calendarUrl: calendar.https_url,
     impulse,
     recommendations: getPublicRecommendations(),
   });
 
   const me = memberList.find((m) => m.id === session.member_id);
+  // Wer die Kasse verlassen hat, liest mit einem alten Cookie oder Token nichts mehr.
+  if (!me) throw new ApiError(401, "unauthenticated", NOT_A_MEMBER);
+  const activeIds = new Set(memberList.map((m) => m.id));
 
   return {
     group_id: group.id,
@@ -297,15 +313,20 @@ export async function loadGroupState(session: SessionPayload, opts: GroupStateOp
       group: toGroupBlock(group),
       me: {
         member_id: session.member_id,
-        name: me?.name ?? session.name,
-        role: me?.role === "admin" ? "admin" : "member",
-        email: me?.email ?? null,
-        paypal_handle: me?.paypal_handle ?? null,
+        name: me.name,
+        role: me.role === "admin" ? "admin" : "member",
+        email: me.email ?? null,
+        paypal_handle: me.paypal_handle ?? null,
       },
+      my_open_debt_cents: myOpenDebtCents,
+      kasse_cents: kasseCents,
+      coffee_times: coffeeTimes,
+      calendar,
       members: memberList.map((m) => ({ id: m.id, name: m.name, role: m.role })),
       events: recentEvents,
       products: productList,
-      balances,
+      // Offene Beträge ehemaliger Mitglieder stehen nur in der Abrechnung.
+      balances: balances.filter((b) => activeIds.has(b.member_id)),
       cleaning,
       tasks,
       live,
