@@ -6,15 +6,22 @@ import { readSessionCookie } from "@/lib/auth/session";
 import { finalizeSettlementCore, markDebtPaidCore } from "@/lib/api/settlement";
 import { ApiError } from "@/lib/api/http";
 
-const FinalizeSchema = z.object({ slug: z.string().min(6).max(6) });
+const FinalizeSchema = z.object({
+  slug: z.string().min(6).max(6),
+  holderId: z.string().uuid().nullable(),
+});
 
 export async function finalizeSettlement(formData: FormData) {
-  const input = FinalizeSchema.parse({ slug: formData.get("slug") });
+  const holder = formData.get("holderId");
+  const input = FinalizeSchema.parse({
+    slug: formData.get("slug"),
+    holderId: typeof holder === "string" && holder ? holder : null,
+  });
   const session = await readSessionCookie(input.slug);
   if (!session) throw new Error("Nicht eingeloggt");
 
   try {
-    await finalizeSettlementCore(session);
+    await finalizeSettlementCore(session, { kasseHolderId: input.holderId });
   } catch (err) {
     // Server-Actions geben in der Produktion keine Fehlertexte weiter; deshalb als Rückgabewert.
     if (err instanceof ApiError) {

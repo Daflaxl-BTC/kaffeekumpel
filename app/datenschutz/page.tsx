@@ -169,10 +169,16 @@ export default function DatenschutzPage() {
             kurzer Zeit abzuwehren; gespeichert werden sie dabei nicht.
           </p>
           <p>
-            Eure eigenen Angaben könnt ihr jederzeit selbst löschen: Unter „Mein Bereich“ gibt es den
+            Eure eigenen Angaben könnt ihr selbst löschen: Unter „Mein Bereich“ gibt es den
             Punkt „Kasse verlassen“, in der App wie auf der Website. Dabei löschen wir sofort euren Namen,
             eure E-Mail-Adresse und euren PayPal-Namen. Eure Buchungen bleiben ohne Namen in der Kasse,
             damit die Abrechnung der übrigen Mitglieder stimmt (Art. 6 Abs. 1 lit. f DSGVO).
+          </p>
+          <p>
+            Solange ihr noch Beträge offen habt oder das Geld der Kasse verwahrt, ist das Verlassen erst
+            nach dem Ausgleich möglich: Bis dahin brauchen die übrigen Mitglieder eure Angaben für die
+            Abrechnung (Art. 6 Abs. 1 lit. f DSGVO). Euer Recht auf Löschung nach Art. 17 DSGVO bleibt
+            davon unberührt; schreibt uns in diesem Fall an die oben genannte Adresse.
           </p>
         </Abschnitt>
 

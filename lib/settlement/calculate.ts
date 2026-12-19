@@ -190,6 +190,8 @@ export interface KasseSettlement {
   kasse_cents: number;
   /** Wer den größten Teil davon verwahrt. */
   kasse_holder_id: string | null;
+  /** Verwahrtes Kassengeld je Person vor dieser Abrechnung (nur Beträge über 0). */
+  kasse_held: { member_id: string; cents: number }[];
   /** Kassenbestand nach dieser Abrechnung und wer ihn dann verwahrt. */
   kasse_after_cents: number;
   kasse_holder_after_id: string | null;
@@ -305,6 +307,7 @@ export function settleWithKasse(
     carry: nextCarry,
     kasse_cents: kasseCents,
     kasse_holder_id: kasseHolderId,
+    kasse_held: [...held.entries()].map(([member_id, cents]) => ({ member_id, cents })),
     kasse_after_cents: surplus,
     kasse_holder_after_id: surplus > 0 ? holder : null,
   };

@@ -3,16 +3,86 @@
  *
  * Name, E-Mail und PayPal-Name werden gelöscht. Die Buchungen bleiben ohne
  * Namen in der Kasse, damit die Abrechnung der anderen stimmt: Das Mitglied
- * wird zu "Ehemaliges Mitglied XXXX" und ist nicht mehr aktiv. Ein offener
- * Stand bleibt in der Abrechnung sichtbar, aber ohne Namen.
+ * wird zu "Ehemaliges Mitglied XXXX" und ist nicht mehr aktiv.
+ *
+ * Voraussetzung: keine offenen Posten (siehe leaveBlockers). Solange jemand
+ * der Kasse oder anderen etwas schuldet, bleiben die Daten zur Abwicklung
+ * erforderlich; der Austritt ist erst danach möglich.
  */
 
 import { supabaseService } from "@/lib/supabase/server";
 import type { SessionPayload } from "@/lib/auth/session";
 import { ApiError } from "@/lib/api/http";
 import { loadMemberContext } from "@/lib/api/context";
+import { FORMER_MEMBER } from "@/lib/api/former-member";
+import { loadCurrentPeriod } from "@/lib/api/settlement";
+import { formatEuro } from "@/lib/utils";
 
-export const FORMER_MEMBER = "Ehemaliges Mitglied";
+export { FORMER_MEMBER };
+
+// ---------------------------------------------------------------------------
+// Erst zahlen, dann gehen
+// ---------------------------------------------------------------------------
+
+export interface LeaveFacts {
+  /** Andere aktive Mitglieder. Wer allein ist, schuldet niemandem etwas. */
+  othersActive: number;
+  /** Offene Überweisungen aus abgeschlossenen Abrechnungen, die ich noch zahlen muss. */
+  openDebtCents: number;
+  /** Mein Stand im laufenden Zeitraum (negativ = ich schulde). */
+  balanceCents: number;
+  /** Kassengeld, das ich verwahre. */
+  kasseHeldCents: number;
+  currency: string;
+}
+
+/**
+ * Was einem Austritt im Weg steht, als fertige Sätze. Leere Liste = Austritt erlaubt.
+ *
+ * Regel: Niemand verlässt die Kasse mit offenen Posten. Wer schuldet, zahlt
+ * zuerst; wer die Kasse verwahrt, übergibt sie zuerst. Ein Guthaben hindert
+ * nicht: Darauf kann man verzichten.
+ */
+export function leaveBlockers(f: LeaveFacts): string[] {
+  if (f.othersActive <= 0) return [];
+  const out: string[] = [];
+  if (f.openDebtCents > 0) {
+    out.push(
+      `Du hast noch ${formatEuro(f.openDebtCents, f.currency)} aus einer Abrechnung offen. Bitte zahle zuerst und hake die Überweisung ab.`,
+    );
+  }
+  if (f.balanceCents < 0) {
+    out.push(
+      `Im laufenden Zeitraum hast du noch ${formatEuro(-f.balanceCents, f.currency)} offen. Bitte lass die Abrechnung abschließen und zahle dann.`,
+    );
+  }
+  if (f.kasseHeldCents > 0) {
+    out.push(
+      `Du verwahrst ${formatEuro(f.kasseHeldCents, f.currency)} aus der Kasse. Bitte übergib sie zuerst: In der Abrechnung lässt sich wählen, wer sie künftig verwahrt.`,
+    );
+  }
+  return out;
+}
+
+/** Lädt, was für die Austrittsprüfung zählt. Fehler brechen ab: Im Zweifel kein Austritt. */
+export async function loadLeaveFacts(session: SessionPayload): Promise<LeaveFacts> {
+  const period = await loadCurrentPeriod(session.slug);
+  const { data, error } = await period.sb
+    .from("debts")
+    .select("amount_cents")
+    .eq("status", "open")
+    .eq("from_member_id", session.member_id);
+  if (error) throw new ApiError(500, "db_error", error.message);
+  const openDebtCents = ((data ?? []) as { amount_cents: number }[]).reduce((sum, d) => sum + d.amount_cents, 0);
+
+  return {
+    othersActive: period.memberList.filter((m) => m.id !== session.member_id).length,
+    openDebtCents,
+    balanceCents: period.result.balances.find((b) => b.member_id === session.member_id)?.balance_cents ?? 0,
+    kasseHeldCents: period.result.kasse_held.find((h) => h.member_id === session.member_id)?.cents ?? 0,
+    currency: period.group.currency,
+  };
+}
 
 /** Je Kasse eindeutig (members.name ist je Kasse eindeutig), ohne Bezug zur Person. */
 export function formerMemberName(memberId: string): string {
@@ -38,6 +108,10 @@ export function pickSuccessor(leavingRole: "admin" | "member", others: Successor
 export async function leaveGroupCore(session: SessionPayload): Promise<{ left: true }> {
   const { group, me } = await loadMemberContext(session);
   const sb = supabaseService();
+
+  // 0. Erst zahlen, dann gehen.
+  const blockers = leaveBlockers(await loadLeaveFacts(session));
+  if (blockers.length > 0) throw new ApiError(409, "open_obligations", blockers.join(" "));
 
   // 1. Reservierte Aufgaben wieder freigeben.
   const { error: taskErr } = await sb

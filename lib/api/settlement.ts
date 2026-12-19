@@ -4,7 +4,7 @@
  */
 
 import { supabaseService } from "@/lib/supabase/server";
-import { FORMER_MEMBER } from "@/lib/api/leave";
+import { FORMER_MEMBER } from "@/lib/api/former-member";
 import {
   parseCarry,
   settleWithKasse,
@@ -60,8 +60,10 @@ export function pickKasseHolder(
  * Der laufende Abrechnungszeitraum einer Kasse: eine Rechnung für Ansicht,
  * Schnittstelle und Abschluss, damit alle drei dieselben Überweisungen zeigen.
  * `until` begrenzt die Buchungen nach oben (für den Abschluss).
+ * `holderOverride` legt fest, wer die Kasse künftig verwahrt (Übergabe). Gilt nur
+ * für aktive Mitglieder; alles andere wird ignoriert.
  */
-export async function loadCurrentPeriod(slug: string, until?: Date): Promise<CurrentPeriod> {
+export async function loadCurrentPeriod(slug: string, until?: Date, holderOverride?: string | null): Promise<CurrentPeriod> {
   const sb = supabaseService();
   const { data: groupRaw } = await sb.from("groups").select("*").eq("slug", slug).maybeSingle();
   if (!groupRaw) throw new ApiError(404, "group_not_found", "Gruppe nicht gefunden");
@@ -98,7 +100,13 @@ export async function loadCurrentPeriod(slug: string, until?: Date): Promise<Cur
     })),
     group.coffee_price_cents,
     memberList.map((m) => m.id),
-    { carry, holderId: pickKasseHolder(carry, memberList) },
+    {
+      carry,
+      holderId:
+        holderOverride && memberList.some((m) => m.id === holderOverride)
+          ? holderOverride
+          : pickKasseHolder(carry, memberList),
+    },
   );
 
   return { sb, group, coveredFrom, allMembers, memberList, result, truncated: loaded.truncated };
@@ -294,13 +302,29 @@ async function writeSettlement(sb: ReturnType<typeof supabaseService>, w: Settle
   return settlement.id;
 }
 
-/** Schließt den aktuellen Zeitraum ab (nur Admin). */
-export async function finalizeSettlementCore(session: SessionPayload): Promise<{ settlement_id: string; transfers: number }> {
+/**
+ * Schließt den aktuellen Zeitraum ab (nur Admin).
+ *
+ * `kasseHolderId` übergibt die Kasse: Die genannte Person verwahrt sie künftig.
+ * Wer sie bisher verwahrt hat, überweist ihr den Bestand; das erscheint als
+ * gewöhnliche offene Überweisung.
+ */
+export async function finalizeSettlementCore(
+  session: SessionPayload,
+  opts: { kasseHolderId?: string | null } = {},
+): Promise<{ settlement_id: string; transfers: number }> {
   const coveredTo = new Date();
-  const { sb, group, coveredFrom, memberList, result, truncated } = await loadCurrentPeriod(session.slug, coveredTo);
+  const { sb, group, coveredFrom, memberList, result, truncated } = await loadCurrentPeriod(
+    session.slug,
+    coveredTo,
+    opts.kasseHolderId,
+  );
 
   const me = memberList.find((m) => m.id === session.member_id);
   if (me?.role !== "admin") throw new ApiError(403, "forbidden", "Nur Admins dürfen abrechnen");
+  if (opts.kasseHolderId && !memberList.some((m) => m.id === opts.kasseHolderId)) {
+    throw new ApiError(400, "invalid_holder", "Die Kasse kann nur ein aktives Mitglied verwahren.");
+  }
 
   if (truncated) {
     // Lieber gar nicht abrechnen als mit abgeschnittenen Daten falsche Schulden erzeugen.

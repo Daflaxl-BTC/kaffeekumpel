@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { formerMemberName, pickSuccessor } from "../lib/api/leave";
+import { formerMemberName, leaveBlockers, pickSuccessor, type LeaveFacts } from "../lib/api/leave";
 
 describe("formerMemberName", () => {
   it("enthält nichts Persönliches und bleibt je Mitglied unterscheidbar", () => {
@@ -25,5 +25,51 @@ describe("pickSuccessor", () => {
   it("ändert nichts, wenn ein einfaches Mitglied geht oder die Kasse leer wird", () => {
     expect(pickSuccessor("member", [anna, bernd])).toBe(null);
     expect(pickSuccessor("admin", [])).toBe(null);
+  });
+});
+
+describe("leaveBlockers: erst zahlen, dann gehen", () => {
+  const clean: LeaveFacts = { othersActive: 2, openDebtCents: 0, balanceCents: 0, kasseHeldCents: 0, currency: "EUR" };
+
+  it("lässt gehen, wer nichts offen hat", () => {
+    expect(leaveBlockers(clean)).toEqual([]);
+  });
+
+  it("hält auf, wer eine Überweisung aus einer Abrechnung noch nicht gezahlt hat", () => {
+    const out = leaveBlockers({ ...clean, openDebtCents: 520 });
+    expect(out).toHaveLength(1);
+    expect(out[0]).toContain("5,20");
+    expect(out[0]).toContain("zahle zuerst");
+  });
+
+  it("hält auf, wer im laufenden Zeitraum im Minus ist", () => {
+    const out = leaveBlockers({ ...clean, balanceCents: -40 });
+    expect(out).toHaveLength(1);
+    expect(out[0]).toContain("0,40");
+    expect(out[0]).toContain("Abrechnung abschließen");
+  });
+
+  it("hält auf, wer Kassengeld verwahrt, und sagt, wie die Übergabe geht", () => {
+    const out = leaveBlockers({ ...clean, kasseHeldCents: 80 });
+    expect(out).toHaveLength(1);
+    expect(out[0]).toContain("0,80");
+    expect(out[0]).toContain("übergib");
+  });
+
+  it("nennt alle offenen Posten auf einmal", () => {
+    expect(leaveBlockers({ ...clean, openDebtCents: 100, balanceCents: -40, kasseHeldCents: 80 })).toHaveLength(3);
+  });
+
+  it("ein Guthaben hindert nicht: Darauf darf man verzichten", () => {
+    expect(leaveBlockers({ ...clean, balanceCents: 300 })).toEqual([]);
+  });
+
+  it("wer allein in der Kasse ist, schuldet niemandem etwas", () => {
+    expect(leaveBlockers({ ...clean, othersActive: 0, openDebtCents: 100, balanceCents: -40, kasseHeldCents: 80 })).toEqual([]);
+  });
+
+  it("die Sätze kommen ohne Gedankenstriche aus", () => {
+    const text = leaveBlockers({ ...clean, openDebtCents: 100, balanceCents: -40, kasseHeldCents: 80 }).join(" ");
+    expect(text).not.toMatch(/[–—]/);
   });
 });
