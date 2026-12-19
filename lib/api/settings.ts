@@ -30,6 +30,7 @@ export const SettingsSchema = z
     beans_price_cents_per_kg: cents(100_000).nullable(),
     grams_per_cup: z.number().int().min(1).max(50).nullable(),
     extras_cents_per_cup: cents(1_000).nullable(),
+    open_join: z.boolean(),
   })
   .partial();
 export type SettingsInput = z.infer<typeof SettingsSchema>;
@@ -42,6 +43,7 @@ const NEW_COLUMNS: (keyof SettingsInput)[] = [
   "beans_price_cents_per_kg",
   "grams_per_cup",
   "extras_cents_per_cup",
+  "open_join",
 ];
 
 export async function updateSettingsCore(session: SessionPayload, raw: unknown): Promise<GroupBlock> {

@@ -143,3 +143,42 @@ describe("pickKasseHolder", () => {
     expect(pickKasseHolder([], [clara])).toBe(null);
   });
 });
+
+describe("Kasse übergeben", () => {
+  it("meldet, wer wie viel verwahrt", () => {
+    const r = settleWithKasse([], 40, ["a", "b"], { carry: [{ member_id: "a", cents: -80, kind: "kasse" }], holderId: "a" });
+    expect(r.kasse_held).toEqual([{ member_id: "a", cents: 80 }]);
+    expect(r.transfers).toEqual([]);
+    expect(r.kasse_after_cents).toBe(80);
+    expect(r.kasse_holder_after_id).toBe("a");
+  });
+
+  it("wechselt die Verwahrerin, überweist die bisherige den Bestand an die neue", () => {
+    const r = settleWithKasse([], 40, ["a", "b"], { carry: [{ member_id: "a", cents: -80, kind: "kasse" }], holderId: "b" });
+    expect(r.transfers).toEqual([{ from_member_id: "a", to_member_id: "b", amount_cents: 80 }]);
+    expect(r.carry).toEqual([{ member_id: "b", cents: -80, kind: "kasse" }]);
+    expect(r.kasse_after_cents).toBe(80);
+    expect(r.kasse_holder_after_id).toBe("b");
+  });
+
+  it("nach der Übergabe verwahrt die bisherige Person nichts mehr", () => {
+    const first = settleWithKasse([], 40, ["a", "b"], { carry: [{ member_id: "a", cents: -80, kind: "kasse" }], holderId: "b" });
+    const next = settleWithKasse([], 40, ["a", "b"], { carry: first.carry, holderId: "b" });
+    expect(next.kasse_held).toEqual([{ member_id: "b", cents: 80 }]);
+    expect(next.transfers).toEqual([]);
+  });
+
+  it("die Übergabe verrechnet sich mit dem, was im Zeitraum sonst anfällt", () => {
+    // b trinkt zwei Kaffee (0,80), a verwahrt 0,80 und übergibt an b: b schuldet 0,80 und bekommt 0,80 von a plus den eigenen Überschuss.
+    const events = [
+      { member_id: "b", type: "coffee" as const },
+      { member_id: "b", type: "coffee" as const },
+    ];
+    const r = settleWithKasse(events, 40, ["a", "b"], { carry: [{ member_id: "a", cents: -80, kind: "kasse" }], holderId: "b" });
+    const total = r.transfers.reduce((sum, t) => sum + t.amount_cents, 0);
+    expect(r.transfers.every((t) => t.from_member_id === "a" && t.to_member_id === "b")).toBe(true);
+    expect(total).toBe(80);
+    expect(r.kasse_after_cents).toBe(160);
+    expect(r.kasse_holder_after_id).toBe("b");
+  });
+});

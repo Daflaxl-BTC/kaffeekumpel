@@ -5,13 +5,14 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { finalizeSettlement } from "./actions";
 
-export function FinalizeButton({ slug }: { slug: string }) {
+export function FinalizeButton({ slug, holderId }: { slug: string; holderId?: string | null }) {
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
 
   const handle = () => {
     const fd = new FormData();
     fd.set("slug", slug);
+    if (holderId) fd.set("holderId", holderId);
     startTransition(async () => {
       try {
         const res = await finalizeSettlement(fd);

@@ -32,6 +32,8 @@ export interface GroupRow {
   extras_cents_per_cup?: number | null;
   /** Feste Kaffeezeiten (20261218100000_coffee_times.sql); roh aus der Datenbank, siehe parseCoffeeTimes. */
   coffee_times?: unknown;
+  /** Offener Wiedereinstieg ohne Code (20261219110000_access_codes.sql); fehlt die Spalte, ist das Feld undefined. */
+  open_join?: boolean | null;
 }
 
 export interface MemberRow {
@@ -90,6 +92,8 @@ export interface GroupBlock {
   beans_price_cents_per_kg: number | null;
   grams_per_cup: number | null;
   extras_cents_per_cup: number | null;
+  /** Additiv: true = bestehende Mitglieder kommen ohne Code wieder hinein (offene Kasse). */
+  open_join: boolean;
 }
 
 export interface Hero {

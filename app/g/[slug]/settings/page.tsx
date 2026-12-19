@@ -2,7 +2,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { readSessionCookie } from "@/lib/auth/session";
 import { loadMemberContext, toGroupBlock } from "@/lib/api/context";
+import { supabaseService } from "@/lib/supabase/server";
 import { GroupSettingsForm } from "@/components/group-settings-form";
+import { MemberAccess } from "@/components/member-access";
 
 export const metadata = { title: "Einstellungen" };
 
@@ -20,6 +22,22 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
   const group = toGroupBlock(ctx.group);
   const isAdmin = ctx.me.role === "admin";
 
+  // Nur für die Verwaltung: Wer hat eine E-Mail hinterlegt? Die Adresse selbst verlässt den Server nicht.
+  let accessMembers: { id: string; name: string; has_email: boolean }[] = [];
+  if (isAdmin) {
+    const { data } = await supabaseService()
+      .from("members")
+      .select("id, name, email")
+      .eq("group_id", ctx.group.id)
+      .eq("active", true)
+      .order("name");
+    accessMembers = ((data ?? []) as { id: string; name: string; email: string | null }[]).map((m) => ({
+      id: m.id,
+      name: m.name,
+      has_email: Boolean(m.email && m.email.trim()),
+    }));
+  }
+
   return (
     <main className="mx-auto min-h-screen max-w-2xl px-4 pb-24 pt-6 text-espresso">
       <Link
@@ -33,7 +51,10 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
 
       <div className="mt-6">
         {isAdmin ? (
-          <GroupSettingsForm group={group} />
+          <div className="space-y-6">
+            <GroupSettingsForm group={group} />
+            <MemberAccess slug={slug} openJoin={group.open_join} members={accessMembers} />
+          </div>
         ) : (
           <p className="rounded-2xl bg-papier p-5 text-sm text-roest shadow-warm-sm">
             Die Einstellungen der Kasse können nur Admins ändern. Aktuell kostet eine Tasse{" "}

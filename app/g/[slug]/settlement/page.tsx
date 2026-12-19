@@ -8,14 +8,22 @@ import { formatEuro } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { FinalizeButton } from "./finalize-button";
+import { HolderSelect } from "./holder-select";
 import { OpenDebts } from "./open-debts";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function SettlementPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ verwahrer?: string }>;
 }) {
   const { slug } = await params;
+  const sp = await searchParams;
+  // Übergabe der Kasse: gewünschte künftige Verwahrerin (nur aktive Mitglieder zählen).
+  const wantedHolder = typeof sp.verwahrer === "string" && UUID.test(sp.verwahrer) ? sp.verwahrer : null;
   const session = await readSessionCookie(slug);
   if (!session) redirect(`/g/${slug}/join`);
 
@@ -23,13 +31,14 @@ export default async function SettlementPage({
   try {
     // Wer die Kasse verlassen hat, sieht die Abrechnung nicht mehr.
     await assertActiveMember(session);
-    period = await loadCurrentPeriod(slug);
+    period = await loadCurrentPeriod(slug, undefined, wantedHolder);
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) notFound();
     if (err instanceof ApiError && err.status === 401) redirect(`/g/${slug}/join`);
     throw err;
   }
-  const { group, coveredFrom, allMembers } = period;
+  const { group, coveredFrom, allMembers, memberList } = period;
+  const holderOverride = wantedHolder && memberList.some((m) => m.id === wantedHolder) ? wantedHolder : null;
   const openDebts = await loadOpenDebts(period.sb, allMembers, group.currency);
   const view = presentPeriod(period, session.member_id, openDebts);
   const { balances, transfers, kasse } = view;
@@ -119,6 +128,13 @@ export default async function SettlementPage({
                 {kasse.after_cents > 0 ? `, verwahrt von ${kasse.holder_after_name}.` : "."}
               </p>
             )}
+            {isAdmin && memberList.length > 1 && (
+              <HolderSelect
+                slug={slug}
+                members={memberList.map((m) => ({ id: m.id, name: m.name }))}
+                value={kasse.holder_after_id ?? kasse.holder_id}
+              />
+            )}
           </Card>
         </section>
       )}
@@ -171,7 +187,7 @@ export default async function SettlementPage({
               Schließt den aktuellen Zeitraum ab. Die Überweisungen stehen danach oben als
               offen, bis sie bezahlt und abgehakt sind. Ein Überschuss bleibt in der Kasse.
             </p>
-            <FinalizeButton slug={slug} />
+            <FinalizeButton slug={slug} holderId={holderOverride} />
           </Card>
         </section>
       )}

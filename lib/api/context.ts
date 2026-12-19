@@ -82,5 +82,7 @@ export function toGroupBlock(group: GroupRow): GroupBlock {
     beans_price_cents_per_kg: intOrNull(group.beans_price_cents_per_kg),
     grams_per_cup: intOrNull(group.grams_per_cup),
     extras_cents_per_cup: intOrNull(group.extras_cents_per_cup),
+    // Fehlt die Spalte noch, gilt das alte, offene Verhalten.
+    open_join: group.open_join !== false,
   };
 }
