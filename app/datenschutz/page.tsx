@@ -50,7 +50,7 @@ export default function DatenschutzPage() {
     <main className="px-5 pt-10 sm:px-8 sm:pt-16 max-w-2xl mx-auto text-espresso [&_a]:underline-offset-4 [&_code]:rounded [&_code]:bg-hafer [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-[0.9em]">
       <h1 className="kk-h2 mb-2">Datenschutzerklärung</h1>
       <p className="text-sm text-roest mb-8">
-        Stand: {hosting.stand}. Abschnitt {nr(8)} sowie Abschnitte {nr(10)} bis {nr(12)} ergänzt am 13. Dezember 2026, Abschnitt 2 um die Anmeldung per Code ergänzt am 19. Dezember 2026.
+        Stand: {hosting.stand}. Abschnitt {nr(8)} sowie Abschnitte {nr(10)} bis {nr(12)} ergänzt am 13. Dezember 2026, Abschnitt 2 um die Anmeldung per Code und Abschnitt {nr(10)} um das Amazon EU-Partnerprogramm ergänzt am 19. Dezember 2026.
       </p>
 
       <section className="space-y-8 leading-relaxed">
@@ -244,9 +244,10 @@ export default function DatenschutzPage() {
           )}
           {amazonTracked && (
             <p>
-              Links zu Amazon enthalten unsere Partnerkennung. Anbieter ist die Amazon Europe Core S.à r.l., Luxemburg.
-              Amazon setzt auf seiner Seite eigene Cookies, um einen Kauf unserer Empfehlung zuzuordnen. Wir erfahren
-              nicht, wer gekauft hat. {AMAZON_DISCLOSURE}
+              Links zu Amazon auf dieser Website enthalten unsere Partnerkennung (Amazon EU-Partnerprogramm). Anbieter
+              ist die Amazon Europe Core S.à r.l., 38 avenue John F. Kennedy, L-1855 Luxemburg. Amazon setzt auf seiner
+              Seite eigene Cookies, um einen Kauf unserer Empfehlung zuzuordnen. Wir erfahren nicht, wer gekauft hat. In
+              der iOS-App führen Amazon-Links bis auf Weiteres ohne Partnerkennung zum Händler. {AMAZON_DISCLOSURE}
             </p>
           )}
           <p>
