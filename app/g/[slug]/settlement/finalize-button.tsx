@@ -14,8 +14,9 @@ export function FinalizeButton({ slug }: { slug: string }) {
     fd.set("slug", slug);
     startTransition(async () => {
       try {
-        await finalizeSettlement(fd);
-        toast.success("Abrechnung abgeschlossen");
+        const res = await finalizeSettlement(fd);
+        if (res.ok) toast.success("Abrechnung abgeschlossen");
+        else toast.error(res.message);
         setOpen(false);
       } catch (e) {
         toast.error(e instanceof Error ? e.message : "Das hat nicht geklappt.");

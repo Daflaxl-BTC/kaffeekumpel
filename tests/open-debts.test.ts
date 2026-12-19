@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { presentOpenDebts } from "../lib/api/settlement";
+import { isMissingFunction, presentOpenDebts } from "../lib/api/settlement";
 
 const members = [
   { id: "a", name: "Anna", paypal_handle: "annamuster" },
@@ -38,5 +38,14 @@ describe("presentOpenDebts", () => {
     const [d] = presentOpenDebts([row({ from_member_id: "weg", amount_cents: 40 })], members, "EUR");
     expect(d!.from_name).toBe("Ehemaliges Mitglied");
     expect(d!.paypal_url).toBe("https://paypal.me/annamuster/0,40EUR");
+  });
+});
+
+describe("isMissingFunction", () => {
+  it("erkennt die fehlende Datenbankfunktion, aber keinen anderen Fehler", () => {
+    expect(isMissingFunction("PGRST202")).toBe(true);
+    expect(isMissingFunction("42883")).toBe(true);
+    expect(isMissingFunction("23505")).toBe(false);
+    expect(isMissingFunction(undefined)).toBe(false);
   });
 });

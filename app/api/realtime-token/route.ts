@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SignJWT } from "jose";
-import { optionalSession } from "@/lib/api/http";
+import { ApiError, optionalSession } from "@/lib/api/http";
+import { assertActiveMember } from "@/lib/api/context";
 
 /**
  * Gibt ein kurzlebiges JWT (HS256, 1h) zurück, mit dem der Browser-Realtime-
@@ -8,7 +9,7 @@ import { optionalSession } from "@/lib/api/http";
  * `app_metadata.group_ids` aus dem JWT und lässt nur Updates passen, die
  * zu einer dieser Gruppen gehören.
  *
- * Auth: Bearer-Token (App) oder Session-Cookie (Web). Ohne beides → 401.
+ * Auth: Bearer-Token (App) oder Session-Cookie (Web) eines aktiven Mitglieds. Sonst → 401.
  * Ohne SUPABASE_JWT_SECRET → 500.
  *
  * Rate-Limit: 6 Requests pro Minute pro IP (in-memory, Best-Effort pro
@@ -61,6 +62,15 @@ export async function GET(req: NextRequest) {
   const session = await optionalSession(req);
   if (!session) {
     return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
+  }
+  // Wer die Kasse verlassen hat, bekommt keinen Zugang mehr zum Live-Kanal.
+  try {
+    await assertActiveMember(session);
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 401) {
+      return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
+    }
+    throw err;
   }
 
   let secret: Uint8Array;

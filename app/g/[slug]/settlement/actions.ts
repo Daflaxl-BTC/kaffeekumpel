@@ -13,10 +13,21 @@ export async function finalizeSettlement(formData: FormData) {
   const session = await readSessionCookie(input.slug);
   if (!session) throw new Error("Nicht eingeloggt");
 
-  await finalizeSettlementCore(session);
+  try {
+    await finalizeSettlementCore(session);
+  } catch (err) {
+    // Server-Actions geben in der Produktion keine Fehlertexte weiter; deshalb als Rückgabewert.
+    if (err instanceof ApiError) {
+      // Hat jemand anderes gerade abgeschlossen, zeigt die neu geladene Seite das Ergebnis.
+      if (err.code === "already_settled") revalidatePath(`/g/${input.slug}/settlement`);
+      return { ok: false as const, message: err.message };
+    }
+    throw err;
+  }
 
   revalidatePath(`/g/${input.slug}/settlement`);
   revalidatePath(`/g/${input.slug}`);
+  return { ok: true as const };
 }
 
 const MarkPaidSchema = z.object({
