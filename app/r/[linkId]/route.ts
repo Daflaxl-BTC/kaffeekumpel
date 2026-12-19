@@ -7,7 +7,7 @@
  */
 
 import { NextResponse } from "next/server";
-import { resolveAffiliateLink } from "@/lib/affiliate";
+import { linkChannel, resolveAffiliateLink, type AffiliateEnv } from "@/lib/affiliate";
 import { supabaseService } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
@@ -15,7 +15,8 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: Request, { params }: { params: Promise<{ linkId: string }> }) {
   const { linkId } = await params;
-  const link = resolveAffiliateLink(linkId);
+  const channel = linkChannel(new URL(req.url).searchParams.get("via"));
+  const link = resolveAffiliateLink(linkId, process.env as AffiliateEnv, channel);
   if (!link) {
     return NextResponse.redirect(new URL("/", req.url), { status: 302 });
   }

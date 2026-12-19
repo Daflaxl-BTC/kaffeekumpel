@@ -26,7 +26,7 @@ import { forecastBeans, type BeanForecast } from "@/lib/insights/forecast";
 import { planCoffeeTimes, type CoffeePlan } from "@/lib/insights/planner";
 import { getDailyImpulse, type ImpulseFacts } from "@/lib/ai/impulse";
 import { berlinDay } from "@/lib/ai/model";
-import { getPublicRecommendations } from "@/lib/affiliate";
+import { getPublicRecommendations, type AffiliateEnv, type LinkChannel } from "@/lib/affiliate";
 import { buildTips } from "@/lib/tips";
 import type {
   MemberRow,
@@ -197,6 +197,8 @@ export interface GroupStateOptions {
   now?: Date;
   /** Nachgelagerte Arbeit (in Next.js: `after`). Ohne Angabe gibt es keinen Modellaufruf. */
   schedule?: (job: () => Promise<void>) => void;
+  /** Wer liest: Website (Standard) oder iOS-App über die API. Steuert die Partnerlinks. */
+  channel?: LinkChannel;
 }
 
 /**
@@ -316,7 +318,7 @@ export async function loadGroupState(session: SessionPayload, opts: GroupStateOp
     fixedTimesSentence: coffeeTimesSentence(coffeeTimes),
     calendarUrl: calendar.https_url,
     impulse,
-    recommendations: getPublicRecommendations(),
+    recommendations: getPublicRecommendations(process.env as AffiliateEnv, opts.channel ?? "web"),
   });
 
   const me = memberList.find((m) => m.id === session.member_id);

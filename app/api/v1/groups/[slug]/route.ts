@@ -9,7 +9,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   try {
     const { slug } = await params;
     const session = await requireSession(req, slug);
-    const snapshot = await getGroupSnapshot(session, { schedule: (job) => after(job) });
+    const snapshot = await getGroupSnapshot(session, { schedule: (job) => after(job), channel: "app" });
     return jsonOk(snapshot);
   } catch (err) {
     return jsonError(err);
