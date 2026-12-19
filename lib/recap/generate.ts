@@ -117,20 +117,30 @@ function fallbackMemberComment(m: RecapMember): string {
 // Haupt-Funktion
 // ---------------------------------------------------------------------------
 
+/** Rückblick ganz ohne Modell: feste Textbausteine. Kostet nichts und gelingt immer. */
+export function enrichRecapWithFallbacks(input: RecapInput): RecapInput {
+  return {
+    ...input,
+    headline_title: fallbackTitle(input),
+    fun_fact: fallbackFunFact(input),
+    members: input.members.map((m) => ({
+      ...m,
+      personal_comment: fallbackMemberComment(m),
+    })),
+  };
+}
+
+/** true, wenn ein Modell erreichbar ist (API-Key gesetzt). */
+export function recapModelAvailable(): boolean {
+  return getClient() !== null;
+}
+
 export async function enrichRecapWithClaude(input: RecapInput): Promise<RecapInput> {
   const client = getClient();
 
   if (!client) {
     // kein API-Key → alle Felder mit Fallbacks füllen, trotzdem ein PDF liefern
-    return {
-      ...input,
-      headline_title: fallbackTitle(input),
-      fun_fact: fallbackFunFact(input),
-      members: input.members.map((m) => ({
-        ...m,
-        personal_comment: fallbackMemberComment(m),
-      })),
-    };
+    return enrichRecapWithFallbacks(input);
   }
 
   const groupUserMessage = buildGroupUserMessage(input);

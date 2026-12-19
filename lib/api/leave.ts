@@ -71,5 +71,17 @@ export async function leaveGroupCore(session: SessionPayload): Promise<{ left: t
     .eq("id", me.id);
   if (error) throw new ApiError(500, "db_error", error.message);
 
+  // 4. Gespeicherte Rückblick-Texte der Kasse verwerfen: Sie können den Namen enthalten.
+  //    Reiner Zwischenspeicher; schlägt das fehl, läuft er ohnehin am nächsten Tag ab.
+  await sb
+    .from("ai_cache")
+    .delete()
+    .eq("group_id", group.id)
+    .like("kind", "recap:%")
+    .then(
+      () => undefined,
+      () => undefined,
+    );
+
   return { left: true };
 }

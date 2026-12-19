@@ -4,6 +4,7 @@
  *   ?period   – "month" | "year"        (default: month)
  *   ?ref      – für month: "YYYY-MM"; für year: "YYYY"
  *               fehlt → letzter abgeschlossener Monat / Vorjahr
+ *               erlaubt: ab Gründung der Kasse bis heute, sonst 400
  *   ?format   – "html": druckbare Seite für den Browser (Drucken oder als PDF
  *               sichern). Das nutzt die Website, weil Chromium auf Vercel
  *               nicht verlässlich startet.
@@ -13,18 +14,22 @@
  *               auf ?format=html.
  *   ?preview  – "html" liefert das rohe HTML ohne Druckleiste (Debug-Hilfe).
  *
- * Auth: Bearer-Token (App) oder Session-Cookie (Web) für den Slug muss
- * vorhanden sein – der Recap enthält Beträge und Namen, also nicht öffentlich.
+ * Auth: Bearer-Token (App) oder Session-Cookie (Web) eines aktiven Mitglieds
+ * der Kasse – der Recap enthält Beträge und Namen, also nicht öffentlich.
+ *
+ * Kosten: Die Texte kommen höchstens einmal je Kasse, Zeitraum und Tag vom
+ * Sprachmodell (lib/recap/cache.ts); weitere Abrufe nutzen den Zwischenspeicher.
  *
  * Runtime: nodejs (Puppeteer braucht's).
  */
 
 import { NextResponse } from "next/server";
 import { SITE_URL } from "@/lib/site";
-import { optionalSession } from "@/lib/api/http";
+import { ApiError, optionalSession } from "@/lib/api/http";
+import { loadMemberContext } from "@/lib/api/context";
 import { isValidSlug } from "@/lib/slug";
 import { buildRecapInput } from "@/lib/recap/aggregate";
-import { enrichRecapWithClaude } from "@/lib/recap/generate";
+import { defaultRecapRef, enrichRecapCached, isRecapRefAllowed } from "@/lib/recap/cache";
 import { renderRecapHtml } from "@/lib/recap/template";
 import { renderHtmlToPdf } from "@/lib/recap/pdf";
 import { toPrintView } from "@/lib/recap/print-view";
@@ -32,19 +37,6 @@ import type { RecapPeriod } from "@/lib/recap/types";
 
 export const runtime = "nodejs";
 export const maxDuration = 60; // Vercel: genug Zeit für Claude + Chromium
-
-function defaultRefForPeriod(period: RecapPeriod): string {
-  const now = new Date();
-  if (period === "year") {
-    return String(now.getUTCFullYear() - 1);
-  }
-  // letzter abgeschlossener Monat
-  const y = now.getUTCFullYear();
-  const m = now.getUTCMonth(); // 0..11; Vormonat = m-1
-  const prev = new Date(Date.UTC(y, m - 1, 1));
-  const pm = String(prev.getUTCMonth() + 1).padStart(2, "0");
-  return `${prev.getUTCFullYear()}-${pm}`;
-}
 
 export async function GET(
   req: Request,
@@ -62,9 +54,25 @@ export async function GET(
     });
   }
 
+  // Nur aktive Mitglieder: Der Rückblick enthält Namen und Beträge.
+  let group;
+  try {
+    ({ group } = await loadMemberContext(session));
+  } catch (err) {
+    if (err instanceof ApiError && (err.status === 401 || err.status === 404)) {
+      return new NextResponse("Unauthorized – tritt erst der Gruppe bei.", { status: 401 });
+    }
+    throw err;
+  }
+
   const url = new URL(req.url);
-  const periodParam = url.searchParams.get("period") === "year" ? "year" : "month";
-  const refParam = url.searchParams.get("ref") ?? defaultRefForPeriod(periodParam);
+  const now = new Date();
+  const periodParam: RecapPeriod = url.searchParams.get("period") === "year" ? "year" : "month";
+  const createdAt = new Date(group.created_at);
+  const refParam = url.searchParams.get("ref") ?? defaultRecapRef(periodParam, createdAt, now);
+  if (!isRecapRefAllowed(periodParam, refParam, createdAt, now)) {
+    return new NextResponse("Für diesen Zeitraum gibt es keinen Rückblick.", { status: 400 });
+  }
   const preview = url.searchParams.get("preview");
   const format = url.searchParams.get("format");
   // Recap-PDFs werden geteilt, gespeichert und gedruckt – der eingebettete
@@ -81,7 +89,8 @@ export async function GET(
       ref: refParam,
       appUrl,
     });
-    recap = await enrichRecapWithClaude(base);
+    // Texte höchstens einmal je Kasse, Zeitraum und Tag vom Modell (Kostenbremse).
+    recap = await enrichRecapCached(base, group.id, periodParam, refParam, now);
   } catch (err) {
     console.error("[recap] Aggregation/Claude failed", err);
     return new NextResponse(

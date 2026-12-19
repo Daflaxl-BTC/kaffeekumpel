@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { readSessionCookie } from "@/lib/auth/session";
 import { ApiError } from "@/lib/api/http";
+import { assertActiveMember } from "@/lib/api/context";
 import { loadCurrentPeriod, loadOpenDebts, presentPeriod } from "@/lib/api/settlement";
 import { formatEuro } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
@@ -20,9 +21,12 @@ export default async function SettlementPage({
 
   let period;
   try {
+    // Wer die Kasse verlassen hat, sieht die Abrechnung nicht mehr.
+    await assertActiveMember(session);
     period = await loadCurrentPeriod(slug);
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) notFound();
+    if (err instanceof ApiError && err.status === 401) redirect(`/g/${slug}/join`);
     throw err;
   }
   const { group, coveredFrom, allMembers } = period;
