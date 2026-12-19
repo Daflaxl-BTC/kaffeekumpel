@@ -95,10 +95,20 @@ export const JoinSchema = z.object({
 });
 export type JoinInput = z.infer<typeof JoinSchema>;
 
+/**
+ * Braucht der Wiedereinstieg als bestehendes Mitglied einen Code?
+ * Nur wenn die Kasse ausdrücklich geschlossen ist. Fehlt die Spalte noch
+ * (Migration nicht eingespielt), bleibt es beim alten, offenen Einstieg.
+ */
+export function joinNeedsVerification(group: { open_join?: unknown }): boolean {
+  return group.open_join === false;
+}
+
 /** Tritt einer bestehenden Gruppe bei (als bestehendes oder neues Mitglied). */
 export async function joinGroupCore(input: JoinInput): Promise<SessionPayload> {
   const sb = supabaseService();
-  const { data: group } = await sb.from("groups").select("id").eq("slug", input.slug).single();
+  // "*": open_join gibt es erst nach 20261219110000_access_codes.sql.
+  const { data: group } = await sb.from("groups").select("*").eq("slug", input.slug).single();
   if (!group) throw new ApiError(404, "group_not_found", "Gruppe nicht gefunden");
 
   let memberId: string;
@@ -113,6 +123,14 @@ export async function joinGroupCore(input: JoinInput): Promise<SessionPayload> {
       .eq("active", true)
       .maybeSingle();
     if (!member) throw new ApiError(404, "member_not_found", "Mitglied nicht gefunden");
+    // Das Kürzel allein genügt nicht mehr, um sich als bestehendes Mitglied anzumelden.
+    if (joinNeedsVerification(group as { open_join?: unknown })) {
+      throw new ApiError(
+        409,
+        "verification_required",
+        "Bitte bestätige mit einem Code, dass du es bist. Du bekommst ihn per E-Mail oder von eurer Verwaltung.",
+      );
+    }
     memberId = member.id;
     memberName = member.name;
   } else if (input.mode === "new" && input.newName) {
@@ -134,9 +152,11 @@ export async function joinGroupCore(input: JoinInput): Promise<SessionPayload> {
 }
 
 /** Öffentliche Mitgliederliste (ohne PII) für den Join-Screen. */
-export async function listPublicMembers(slug: string): Promise<{ name: string; members: PublicMember[] }> {
+export async function listPublicMembers(
+  slug: string,
+): Promise<{ name: string; verification_required: boolean; members: PublicMember[] }> {
   const sb = supabaseService();
-  const { data: group } = await sb.from("groups").select("id, name").eq("slug", slug).single();
+  const { data: group } = await sb.from("groups").select("*").eq("slug", slug).single();
   if (!group) throw new ApiError(404, "group_not_found", "Gruppe nicht gefunden");
 
   const { data: members } = await sb
@@ -148,6 +168,8 @@ export async function listPublicMembers(slug: string): Promise<{ name: string; m
 
   return {
     name: group.name,
+    // Additiv: sagt der App vorab, ob bestehende Mitglieder einen Code brauchen.
+    verification_required: joinNeedsVerification(group as { open_join?: unknown }),
     members: ((members ?? []) as PublicMember[]),
   };
 }

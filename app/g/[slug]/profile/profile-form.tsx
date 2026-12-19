@@ -80,9 +80,13 @@ export function ProfileForm({
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           maxLength={200}
-          placeholder="für Monatsabrechnungen später"
+          placeholder="du@beispiel.de"
           className="w-full rounded-xl bg-crema shadow-[inset_0_1px_2px_rgba(91,58,30,0.18),inset_0_0_0_1px_rgba(166,124,82,0.22)] px-4 py-3 focus:outline-none focus:border-nuss focus:ring-2 focus:ring-nuss/25 transition-colors"
         />
+        <p className="mt-1.5 text-xs text-roest">
+          Mit E-Mail kommst du auch auf einem neuen Gerät wieder in deine Kasse: Wir schicken dir dann
+          einen Code. Sonst nutzen wir die Adresse nicht.
+        </p>
       </Field>
 
       <Field label="PayPal-Handle">

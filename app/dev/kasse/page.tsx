@@ -58,6 +58,7 @@ function sample(now: Date): GroupSnapshot {
       beans_price_cents_per_kg: 1800,
       grams_per_cup: 9,
       extras_cents_per_cup: 3,
+      open_join: false,
     },
     me: { ...jana, role: "admin", email: null, paypal_handle: null },
     my_open_debt_cents: 0,

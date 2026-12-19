@@ -6,6 +6,12 @@ import { z } from "zod";
 import { readSessionCookie, setSessionCookie } from "@/lib/auth/session";
 import { createEvent } from "@/lib/api/events";
 import { joinGroupCore, JoinSchema } from "@/lib/api/groups";
+import {
+  createAdminAccessCodeCore,
+  redeemAccessCodeCore,
+  requestAccessCodeCore,
+  type CodeRequestResult,
+} from "@/lib/api/access";
 import { ApiError } from "@/lib/api/http";
 import { claimTaskCore, completeTaskCore, releaseTaskCore } from "@/lib/api/tasks";
 import { callRoundCore } from "@/lib/api/round";
@@ -52,18 +58,6 @@ export async function addPurchase(formData: FormData) {
     note: input.note,
   });
   revalidatePath(`/g/${input.slug}`);
-}
-
-export async function joinGroup(formData: FormData) {
-  const input = JoinSchema.parse({
-    slug: formData.get("slug"),
-    mode: formData.get("mode"),
-    existingMemberId: formData.get("existingMemberId") ?? undefined,
-    newName: formData.get("newName") ?? undefined,
-  });
-
-  const session = await joinGroupCore(input);
-  await setSessionCookie(session);
 }
 
 // ---------------------------------------------------------------------------
@@ -181,6 +175,71 @@ export async function dismissPendingTagAction(): Promise<ActionResult> {
   try {
     (await cookies()).delete(PENDING_TAG_COOKIE);
     return { ok: true };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Beitritt und Anmeldung per Code
+// ---------------------------------------------------------------------------
+
+/**
+ * Beitritt als neues oder bestehendes Mitglied. Bei geschlossenen Kassen
+ * antwortet der Weg für bestehende Mitglieder mit `verification_required`;
+ * dann geht es mit requestAccessCodeAction und redeemAccessCodeAction weiter.
+ */
+export async function joinGroup(formData: FormData): Promise<ActionResult> {
+  try {
+    const input = JoinSchema.parse({
+      slug: formData.get("slug"),
+      mode: formData.get("mode"),
+      existingMemberId: formData.get("existingMemberId") ?? undefined,
+      newName: formData.get("newName") ?? undefined,
+    });
+    const session = await joinGroupCore(input);
+    await setSessionCookie(session);
+    return { ok: true };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function requestAccessCodeAction(input: {
+  slug: string;
+  memberId: string;
+}): Promise<ActionResult<CodeRequestResult>> {
+  try {
+    const result = await requestAccessCodeCore({ slug: input.slug, member_id: input.memberId });
+    return { ok: true, ...result };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function redeemAccessCodeAction(input: {
+  slug: string;
+  memberId: string;
+  code: string;
+}): Promise<ActionResult> {
+  try {
+    const session = await redeemAccessCodeCore({ slug: input.slug, member_id: input.memberId, code: input.code });
+    await setSessionCookie(session);
+    return { ok: true };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/** Verwaltung: Zugangscode für ein Mitglied erzeugen (24 Stunden gültig, einmal verwendbar). */
+export async function createAccessCodeAction(input: {
+  slug: string;
+  memberId: string;
+}): Promise<ActionResult<{ code: string; expires_in: number; name: string }>> {
+  try {
+    const slug = SlugSchema.parse(input.slug);
+    const result = await createAdminAccessCodeCore(await sessionFor(slug), input.memberId);
+    return { ok: true, code: result.code, expires_in: result.expires_in, name: result.member.name };
   } catch (err) {
     return fail(err);
   }

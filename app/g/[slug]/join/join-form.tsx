@@ -1,26 +1,70 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { joinGroup } from "../actions";
+import { joinGroup, redeemAccessCodeAction, requestAccessCodeAction } from "../actions";
 
 interface Props {
   slug: string;
   members: { id: string; name: string }[];
   /** true: nach dem Beitritt mit ?tap=1 zur Kasse (Einstieg über das Schild). */
   tap?: boolean;
+  /** Aus dem Link in der E-Mail: Mitglied und Code sind schon bekannt. */
+  initialMemberId?: string;
+  initialCode?: string;
 }
 
-export function JoinForm({ slug, members, tap = false }: Props) {
+const RESEND_SECONDS = 30;
+const fieldClass =
+  "w-full rounded-xl bg-crema shadow-[inset_0_1px_2px_rgba(91,58,30,0.18),inset_0_0_0_1px_rgba(166,124,82,0.22)] px-3 py-2 disabled:opacity-50";
+
+export function JoinForm({ slug, members, tap = false, initialMemberId, initialCode }: Props) {
   const router = useRouter();
-  const [mode, setMode] = useState<"existing" | "new">(
-    members.length > 0 ? "existing" : "new",
-  );
-  const [selectedId, setSelectedId] = useState<string>(members[0]?.id ?? "");
+  const linked = members.find((m) => m.id === initialMemberId);
+  const [mode, setMode] = useState<"existing" | "new">(members.length > 0 ? "existing" : "new");
+  const [selectedId, setSelectedId] = useState<string>(linked?.id ?? members[0]?.id ?? "");
   const [newName, setNewName] = useState("");
   const [pending, startTransition] = useTransition();
+
+  // Zweiter Schritt: Code eingeben. Mit Link aus der E-Mail geht es direkt hier los.
+  const [step, setStep] = useState<"choose" | "code">(linked && initialCode ? "code" : "choose");
+  const [code, setCode] = useState(linked && initialCode ? initialCode : "");
+  const [hint, setHint] = useState<string>(
+    linked && initialCode ? "Dein Code aus der E-Mail ist schon eingetragen." : "",
+  );
+  const [mailSent, setMailSent] = useState<boolean>(Boolean(linked && initialCode));
+  const [wait, setWait] = useState(0);
+
+  useEffect(() => {
+    if (wait <= 0) return;
+    const timer = window.setTimeout(() => setWait((s) => s - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [wait]);
+
+  const selectedName = members.find((m) => m.id === selectedId)?.name ?? "";
+  const done = () => {
+    toast.success("Willkommen!");
+    router.replace(tap ? `/g/${slug}?tap=1` : `/g/${slug}`);
+  };
+
+  const requestCode = () => {
+    startTransition(async () => {
+      const res = await requestAccessCodeAction({ slug, memberId: selectedId });
+      if (res.ok) {
+        setHint(res.message);
+        setMailSent(res.sent);
+        setStep("code");
+        if (res.sent) setWait(RESEND_SECONDS);
+      } else {
+        // Auch ohne frischen Code bleibt die Eingabe offen: Ein Code der Verwaltung gilt weiter.
+        setHint(res.message);
+        setStep("code");
+        toast.error(res.message);
+      }
+    });
+  };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -30,15 +74,96 @@ export function JoinForm({ slug, members, tap = false }: Props) {
     if (mode === "existing") fd.set("existingMemberId", selectedId);
     if (mode === "new") fd.set("newName", newName.trim());
     startTransition(async () => {
-      try {
-        await joinGroup(fd);
-        toast.success("Willkommen!");
-        router.replace(tap ? `/g/${slug}?tap=1` : `/g/${slug}`);
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Fehler");
+      const res = await joinGroup(fd);
+      if (res.ok) {
+        done();
+        return;
       }
+      if (res.code === "verification_required") {
+        requestCode();
+        return;
+      }
+      toast.error(res.message);
     });
   };
+
+  const redeem = (e: React.FormEvent) => {
+    e.preventDefault();
+    startTransition(async () => {
+      const res = await redeemAccessCodeAction({ slug, memberId: selectedId, code });
+      if (res.ok) {
+        done();
+        return;
+      }
+      toast.error(res.message);
+      setHint(res.message);
+    });
+  };
+
+  if (step === "code") {
+    return (
+      <form onSubmit={redeem} className="space-y-5 bg-papier rounded-3xl p-6 shadow-warm">
+        <div>
+          <h2 className="font-display text-xl font-semibold text-espresso">
+            Bist du es, {selectedName}?
+          </h2>
+          <p className="mt-1 text-sm text-roest" aria-live="polite">
+            {hint || "Bitte gib deinen sechsstelligen Code ein."}
+          </p>
+        </div>
+
+        <div>
+          <label htmlFor="access-code" className="block text-sm font-medium text-espresso">
+            Sechsstelliger Code
+          </label>
+          <input
+            id="access-code"
+            name="code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            pattern="[0-9]{6}"
+            maxLength={6}
+            autoFocus
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+            placeholder="123456"
+            className={`${fieldClass} mt-1 min-h-[52px] text-center text-2xl font-semibold tracking-[0.4em]`}
+          />
+          <p className="mt-1.5 text-xs text-roest">
+            Den Code bekommst du per E-Mail oder von einer Verwalterin oder einem Verwalter eurer Kasse
+            (Einstellungen, Zugang für Mitglieder).
+          </p>
+        </div>
+
+        <Button type="submit" size="lg" className="w-full" disabled={pending || code.length !== 6}>
+          {pending ? "Einen Moment …" : "Anmelden"}
+        </Button>
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={pending}
+            onClick={() => {
+              setStep("choose");
+              setCode("");
+              setHint("");
+            }}
+          >
+            Zurück
+          </Button>
+          <Button type="button" variant="secondary" size="sm" disabled={pending || wait > 0} onClick={requestCode}>
+            {wait > 0
+              ? `Neuer Code in ${wait} s`
+              : mailSent
+                ? "Code erneut senden"
+                : "Code per E-Mail anfordern"}
+          </Button>
+        </div>
+      </form>
+    );
+  }
 
   return (
     <form
@@ -67,7 +192,7 @@ export function JoinForm({ slug, members, tap = false }: Props) {
                 disabled={mode !== "existing"}
                 value={selectedId}
                 onChange={(e) => setSelectedId(e.target.value)}
-                className="w-full rounded-xl bg-crema shadow-[inset_0_1px_2px_rgba(91,58,30,0.18),inset_0_0_0_1px_rgba(166,124,82,0.22)] px-3 py-2 disabled:opacity-50"
+                className={fieldClass}
               >
                 {members.map((m) => (
                   <option key={m.id} value={m.id}>
@@ -105,7 +230,7 @@ export function JoinForm({ slug, members, tap = false }: Props) {
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder="Max"
-            className="w-full rounded-xl bg-crema shadow-[inset_0_1px_2px_rgba(91,58,30,0.18),inset_0_0_0_1px_rgba(166,124,82,0.22)] px-3 py-2 disabled:opacity-50"
+            className={fieldClass}
           />
         </div>
       </label>
@@ -120,7 +245,7 @@ export function JoinForm({ slug, members, tap = false }: Props) {
           (mode === "new" && newName.trim().length === 0)
         }
       >
-        {pending ? "Einen Moment …" : "Beitreten"}
+        {pending ? "Einen Moment …" : mode === "existing" ? "Weiter" : "Beitreten"}
       </Button>
     </form>
   );

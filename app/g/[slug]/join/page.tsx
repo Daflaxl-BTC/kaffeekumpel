@@ -7,11 +7,16 @@ export default async function JoinPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ tap?: string }>;
+  searchParams: Promise<{ tap?: string; m?: string; code?: string }>;
 }) {
   const { slug } = await params;
   // Vom Schild gekommen (/n/<code> → ?tap=1): nach dem Beitritt zurück zum großen Kaffee-Knopf.
-  const tap = (await searchParams).tap === "1";
+  const query = await searchParams;
+  const tap = query.tap === "1";
+  // Link aus der E-Mail: Mitglied und Code vorausfüllen. Eingelöst wird erst auf Knopfdruck,
+  // damit Vorschau-Abrufe von Mailprogrammen den Code nicht verbrauchen.
+  const linkedMember = typeof query.m === "string" && /^[0-9a-f-]{36}$/i.test(query.m) ? query.m : undefined;
+  const linkedCode = typeof query.code === "string" && /^\d{6}$/.test(query.code) ? query.code : undefined;
   const sb = supabaseService();
 
   const { data: group } = await sb
@@ -35,11 +40,17 @@ export default async function JoinPage({
         <span className="text-roest">{group.name}</span>
       </h1>
       <p className="text-roest mb-6">
-        Wer bist du? Das merken wir uns auf diesem Gerät, du musst dich nicht
-        registrieren.
+        Wer bist du? Das merken wir uns auf diesem Gerät. Ein Konto mit Passwort
+        brauchst du nicht.
       </p>
 
-      <JoinForm slug={slug} members={members ?? []} tap={tap} />
+      <JoinForm
+        slug={slug}
+        members={members ?? []}
+        tap={tap}
+        initialMemberId={linkedMember}
+        initialCode={linkedMember ? linkedCode : undefined}
+      />
     </main>
   );
 }

@@ -50,7 +50,7 @@ export default function DatenschutzPage() {
     <main className="px-5 pt-10 sm:px-8 sm:pt-16 max-w-2xl mx-auto text-espresso [&_a]:underline-offset-4 [&_code]:rounded [&_code]:bg-hafer [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-[0.9em]">
       <h1 className="kk-h2 mb-2">Datenschutzerklärung</h1>
       <p className="text-sm text-roest mb-8">
-        Stand: {hosting.stand}. Abschnitt {nr(8)} sowie Abschnitte {nr(10)} bis {nr(12)} ergänzt am 13. Dezember 2026.
+        Stand: {hosting.stand}. Abschnitt {nr(8)} sowie Abschnitte {nr(10)} bis {nr(12)} ergänzt am 13. Dezember 2026, Abschnitt 2 um die Anmeldung per Code ergänzt am 19. Dezember 2026.
       </p>
 
       <section className="space-y-8 leading-relaxed">
@@ -90,6 +90,19 @@ export default function DatenschutzPage() {
           <p>
             Wer den sechsstelligen Gruppencode oder den QR-Code kennt, kann der Gruppe beitreten und
             ihre Einträge sehen. Gebt den Code deshalb nur an Personen weiter, die zur Gruppe gehören.
+          </p>
+          <p>
+            Als bereits vorhandenes Mitglied meldet ihr euch auf einem neuen Gerät mit einem
+            sechsstelligen Einmalcode an. Habt ihr im Profil eine E-Mail-Adresse hinterlegt, schicken
+            wir den Code dorthin; sonst erzeugt ihn die Verwaltung eurer Gruppe. Wir speichern davon nur
+            eine Prüfsumme, den Zeitpunkt und die Zahl der Fehlversuche; ein E-Mail-Code gilt 15 Minuten,
+            einer der Verwaltung 24 Stunden. Für den Versand nutzen wir den Dienst Resend der Plus Five
+            Five, Inc., 2261 Market Street #5039, San Francisco, CA 94114, USA, als Auftragsverarbeiter
+            (Art. 28 DSGVO). Resend erhält dafür eure E-Mail-Adresse, euren Namen in der Gruppe, den
+            Namen der Gruppe und den Code. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO; die
+            Übermittlung in die USA stützt sich auf den Angemessenheitsbeschluss zum EU-US Data Privacy
+            Framework, hilfsweise auf die EU-Standardvertragsklauseln (Art. 46 Abs. 2 lit. c DSGVO).
+            Andere E-Mails verschicken wir nicht.
           </p>
         </Abschnitt>
 

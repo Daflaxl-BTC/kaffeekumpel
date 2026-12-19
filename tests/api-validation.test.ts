@@ -108,6 +108,8 @@ describe("Betrieb ohne eingespielte Migrationen", () => {
       beans_price_cents_per_kg: null,
       grams_per_cup: null,
       extras_cents_per_cup: null,
+      // Ohne die Spalte open_join bleibt der Wiedereinstieg offen wie bisher.
+      open_join: true,
     });
   });
 
