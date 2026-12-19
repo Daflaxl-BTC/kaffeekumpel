@@ -133,6 +133,9 @@ höchstens EIN Modellaufruf je Kasse und Tag für Hinweise, `max_tokens` klein (
   Partner: roastmarket über Awin (`https://www.awin1.com/cread.php?awinmid=16916&awinaffid=<AWIN_AFFILIATE_ID>&ued=<encodeURIComponent(zielurl)>`)
   und Amazon (`?tag=<AMAZON_PARTNER_TAG>`). IDs aus Umgebungsvariablen `AWIN_AFFILIATE_ID`,
   `AMAZON_PARTNER_TAG`. Fehlt eine ID, wird der Link OHNE Tracking ausgegeben und nicht als Werbung markiert.
+  App-Kanal: Die API liefert der iOS-App `/r/<id>?via=app`. Amazon-Links aus der App bekommen den Tag erst,
+  wenn `AMAZON_TAG_IN_APP=true` gesetzt ist (App im Amazon PartnerNet eingetragen und freigegeben).
+  Vorher gehen sie ohne Tag und ohne Werbekennzeichnung raus. Awin ist davon nicht betroffen.
   Zielseiten nur als Kategorie-/Suchseiten der Händler (keine erfundenen Produkt-URLs, keine Preise).
 - Ausspielung: (a) kontextbezogene Karte in der Kasse, wenn Bohnen knapp werden oder Entkalken/Reinigen
   fällig ist, (b) Seite `/g/<slug>/vorrat` "Vorrat und Pflege", (c) öffentliche Seite `/empfehlungen`.
