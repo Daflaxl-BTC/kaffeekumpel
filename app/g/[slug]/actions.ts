@@ -16,7 +16,7 @@ import { ApiError } from "@/lib/api/http";
 import { claimTaskCore, completeTaskCore, releaseTaskCore } from "@/lib/api/tasks";
 import { callRoundCore } from "@/lib/api/round";
 import { updateSettingsCore, type SettingsInput } from "@/lib/api/settings";
-import { claimTagCore } from "@/lib/api/tags";
+import { claimTagCore, createGroupTagCore, releaseGroupTagCore, type GroupTag } from "@/lib/api/tags";
 import { parseTagCode } from "@/lib/tags";
 import { PENDING_TAG_COOKIE } from "@/lib/tag-setup";
 
@@ -240,6 +240,30 @@ export async function createAccessCodeAction(input: {
     const slug = SlugSchema.parse(input.slug);
     const result = await createAdminAccessCodeCore(await sessionFor(slug), input.memberId);
     return { ok: true, code: result.code, expires_in: result.expires_in, name: result.member.name };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/** Verwaltung: eigenes Schild anlegen (Adresse zum Selbstbeschreiben eines NFC-Stickers). */
+export async function createOwnTagAction(input: { slug: string }): Promise<ActionResult<{ tag: GroupTag }>> {
+  try {
+    const slug = SlugSchema.parse(input.slug);
+    const tag = await createGroupTagCore(await sessionFor(slug));
+    revalidatePath(`/g/${slug}/settings`);
+    return { ok: true, tag };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/** Verwaltung: Schild von der Kasse lösen (eigene Schilder werden gelöscht). */
+export async function releaseOwnTagAction(input: { slug: string; code: string }): Promise<ActionResult> {
+  try {
+    const slug = SlugSchema.parse(input.slug);
+    await releaseGroupTagCore(await sessionFor(slug), input.code);
+    revalidatePath(`/g/${slug}/settings`);
+    return { ok: true };
   } catch (err) {
     return fail(err);
   }

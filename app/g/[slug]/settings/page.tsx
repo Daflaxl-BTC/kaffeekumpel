@@ -5,6 +5,8 @@ import { loadMemberContext, toGroupBlock } from "@/lib/api/context";
 import { supabaseService } from "@/lib/supabase/server";
 import { GroupSettingsForm } from "@/components/group-settings-form";
 import { MemberAccess } from "@/components/member-access";
+import { OwnTags, type OwnTag } from "@/components/own-tags";
+import { listGroupTagsCore } from "@/lib/api/tags";
 
 export const metadata = { title: "Einstellungen" };
 
@@ -38,6 +40,16 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
     }));
   }
 
+  // Nur für die Verwaltung: Schilder der Kasse. Fehlt die Tabelle, bleibt die Liste leer.
+  let ownTags: OwnTag[] = [];
+  if (isAdmin) {
+    try {
+      ownTags = (await listGroupTagsCore(session)).map((t) => ({ code: t.code, url: t.url, diy: t.diy }));
+    } catch {
+      ownTags = [];
+    }
+  }
+
   return (
     <main className="mx-auto min-h-screen max-w-2xl px-4 pb-24 pt-6 text-espresso">
       <Link
@@ -54,6 +66,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
           <div className="space-y-6">
             <GroupSettingsForm group={group} />
             <MemberAccess slug={slug} openJoin={group.open_join} members={accessMembers} />
+            <OwnTags slug={slug} tags={ownTags} />
           </div>
         ) : (
           <p className="rounded-2xl bg-papier p-5 text-sm text-roest shadow-warm-sm">
