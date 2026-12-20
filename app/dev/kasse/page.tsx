@@ -41,6 +41,7 @@ function sample(now: Date): GroupSnapshot {
     created_at: t(-minutesAgo),
     task_id: null,
     reward_cents: null,
+    voided_at: null,
     ...extra,
   });
 
@@ -59,9 +60,11 @@ function sample(now: Date): GroupSnapshot {
       grams_per_cup: 9,
       extras_cents_per_cup: 3,
       open_join: false,
+      created_at: t(-60 * 24 * 90),
     },
     me: { ...jana, role: "admin", email: null, paypal_handle: null },
     my_open_debt_cents: 0,
+    covered_from: t(-60 * 24 * 7),
     kasse_cents: 0,
     coffee_times: [],
     calendar: {
@@ -75,6 +78,7 @@ function sample(now: Date): GroupSnapshot {
       { id: anna.member_id, name: anna.name, role: "member" },
       { id: mira.member_id, name: mira.name, role: "member" },
     ],
+    former_members: [],
     events: [
       ev(1, tom.member_id, "coffee", 3),
       ev(2, anna.member_id, "coffee", 6),

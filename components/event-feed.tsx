@@ -1,5 +1,7 @@
 import { Coffee, Sparkles, Milk, ShoppingBag, BellRing } from "lucide-react";
 import { formatEuro, relativeTimeDE } from "@/lib/utils";
+import { VoidEventButton } from "@/components/void-event-button";
+import { canOfferVoid } from "@/lib/void-rules";
 
 interface Event {
   id: string;
@@ -11,6 +13,7 @@ interface Event {
   created_at: string;
   task_id?: string | null;
   reward_cents?: number | null;
+  voided_at?: string | null;
 }
 
 interface Member { id: string; name: string }
@@ -24,11 +27,13 @@ interface Props {
   currency: string;
   /** Titel der Putzbörsen-Aufgaben, um erledigte Aufgaben beim Namen zu nennen. */
   tasks?: { id: string; title: string }[];
+  /** Für den Storno-Knopf. Ohne Angabe gibt es keinen. */
+  storno?: { slug: string; meId: string; isAdmin: boolean; coveredFrom: string };
 }
 
 const KNOWN_TYPES = new Set(["coffee", "cleaning", "refill", "purchase", "round"]);
 
-export function EventFeed({ events, members, products, coffeePriceCents, currency, tasks = [] }: Props) {
+export function EventFeed({ events, members, products, coffeePriceCents, currency, tasks = [], storno }: Props) {
   const visible = events.filter((e) => KNOWN_TYPES.has(e.type));
   if (visible.length === 0) {
     return (
@@ -53,15 +58,19 @@ export function EventFeed({ events, members, products, coffeePriceCents, currenc
             <Icon type={e.type} />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-sm text-espresso">
+            <div className={`text-sm ${e.voided_at ? "text-roest line-through decoration-roest/60" : "text-espresso"}`}>
               <span className="font-semibold">{memberName(e.member_id)}</span>{" "}
               {labelFor(e, productName, taskTitle, coffeePriceCents, currency)}
             </div>
             <div className="text-xs text-roest">
+              {e.voided_at ? "Storniert, zählt nicht mehr. " : ""}
               {relativeTimeDE(new Date(e.created_at))}
               {e.note ? `, ${e.note}` : ""}
             </div>
           </div>
+          {storno && canOfferVoid(e, storno) && (
+            <VoidEventButton slug={storno.slug} eventId={e.id} foreign={e.member_id !== storno.meId} />
+          )}
         </li>
       ))}
     </ul>

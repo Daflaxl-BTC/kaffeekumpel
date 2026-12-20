@@ -27,7 +27,12 @@ export function TapHero({ slug, coffeePriceCents, currency }: Props) {
     setDone(true); // sofortige Rückmeldung, bei Fehler zurücknehmen
     startTransition(async () => {
       try {
-        await tapEvent({ slug, type: "coffee" });
+        const res = await tapEvent({ slug, type: "coffee" });
+        if (!res.ok) {
+          setDone(false);
+          toast.error(res.message);
+          return;
+        }
         toast.success("Kaffee eingetragen. Lass ihn dir schmecken.");
         router.replace(`/g/${slug}`, { scroll: false });
       } catch {

@@ -61,6 +61,8 @@ export interface EventRow {
   task_id: string | null;
   /** Putzbörse: Dankeschön in Cents (null bei freien Events). */
   reward_cents: number | null;
+  /** Storniert am (null = gültig). Stornierte Buchungen zählen nirgends mit, bleiben aber erhalten. */
+  voided_at: string | null;
 }
 
 export interface ProductRow {
@@ -70,11 +72,17 @@ export interface ProductRow {
   created_at: string;
 }
 
-/** Öffentliches Mitglied (ohne PII) — für Join-Liste. */
+/** Mitglied im Snapshot (nur für angemeldete Mitglieder): mit Rolle, ohne PII. */
 export interface PublicMember {
   id: string;
   name: string;
   role: "admin" | "member";
+}
+
+/** Mitglied auf dem Beitrittsbildschirm (ohne Anmeldung sichtbar): nur ID und Name. */
+export interface JoinMember {
+  id: string;
+  name: string;
 }
 
 /** `group`-Block des Snapshots; auch Antwort von PATCH …/settings. */
@@ -94,6 +102,8 @@ export interface GroupBlock {
   extras_cents_per_cup: number | null;
   /** Additiv: true = bestehende Mitglieder kommen ohne Code wieder hinein (offene Kasse). */
   open_join: boolean;
+  /** Additiv: Gründung der Kasse (ISO). Begrenzt die Auswahl im Rückblick. */
+  created_at: string;
 }
 
 export interface Hero {
@@ -108,6 +118,8 @@ export interface GroupSnapshot {
   me: { member_id: string; name: string; role: "admin" | "member"; email: string | null; paypal_handle: string | null };
   /** Was ich aus abgeschlossenen Abrechnungen noch zu überweisen habe (Summe in Cents, 0 = nichts offen). */
   my_open_debt_cents: number;
+  /** Additiv: Beginn des laufenden, noch nicht abgerechneten Zeitraums (ISO). Nur darin lässt sich stornieren. */
+  covered_from: string;
   /** Kassenbestand in Cents (0 = leer). Liegt bei der Person, die die Kasse verwahrt. */
   kasse_cents: number;
   /** Feste Kaffeezeiten der Kasse (leer = keine eingetragen). */
@@ -115,6 +127,8 @@ export interface GroupSnapshot {
   /** Adressen des Kalenderabos dieser Kasse. Geheim: Wer sie kennt, sieht Name der Kasse und Kaffeezeiten. */
   calendar: CalendarLinks;
   members: PublicMember[];
+  /** Additiv: Namen nicht mehr aktiver Mitglieder, die im Verlauf (`events`) vorkommen. */
+  former_members: { id: string; name: string }[];
   events: EventRow[];
   products: ProductRow[];
   balances: MemberBalance[];

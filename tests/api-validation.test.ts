@@ -110,6 +110,7 @@ describe("Betrieb ohne eingespielte Migrationen", () => {
       extras_cents_per_cup: null,
       // Ohne die Spalte open_join bleibt der Wiedereinstieg offen wie bisher.
       open_join: true,
+      created_at: "2026-04-16T00:00:00.000Z",
     });
   });
 

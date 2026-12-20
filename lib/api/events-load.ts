@@ -3,7 +3,10 @@
  * je Anfrage; ohne Blättern würden Salden großer Kassen still abgeschnitten.
  *
  * Bewusst `select("*")`: So funktioniert die Abfrage auch, solange die neuen
- * Spalten task_id / reward_cents noch nicht existieren (Migration offen).
+ * Spalten task_id / reward_cents / voided_at noch nicht existieren (Migration offen).
+ *
+ * Stornierte Buchungen bleiben in der Datenbank (Verlauf, Jahresrückblick),
+ * zählen aber nirgends mit: loadEventsAfter lässt sie aus.
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -12,18 +15,28 @@ import type { EventRow } from "@/lib/api/types";
 const PAGE = 1000;
 const DEFAULT_CAP = 20_000;
 
-type RawEvent = Omit<EventRow, "task_id" | "reward_cents"> & {
+type RawEvent = Omit<EventRow, "task_id" | "reward_cents" | "voided_at"> & {
   task_id?: string | null;
   reward_cents?: number | null;
+  voided_at?: string | null;
+  voided_by?: string | null;
 };
 
-/** Füllt die neuen Felder mit null auf, falls die Spalten noch fehlen. */
+/** Füllt die neuen Felder mit null auf, falls die Spalten noch fehlen. voided_by bleibt intern. */
 export function normalizeEvent(raw: RawEvent): EventRow {
+  const { voided_by: _voidedBy, ...rest } = raw;
+  void _voidedBy;
   return {
-    ...raw,
+    ...rest,
     task_id: raw.task_id ?? null,
     reward_cents: typeof raw.reward_cents === "number" ? raw.reward_cents : null,
+    voided_at: typeof raw.voided_at === "string" ? raw.voided_at : null,
   };
+}
+
+/** Gültige Buchung: nicht storniert. */
+export function isLiveEvent(e: { voided_at?: string | null }): boolean {
+  return !e.voided_at;
 }
 
 export interface LoadedEvents {
@@ -59,7 +72,7 @@ export async function loadEventsAfter(
   if (first.error) throw new Error(first.error.message);
   const rows = ((first.data ?? []) as RawEvent[]).map(normalizeEvent);
   const total = first.count ?? rows.length;
-  if (rows.length < PAGE || total <= PAGE) return { events: rows, truncated: false };
+  if (rows.length < PAGE || total <= PAGE) return { events: rows.filter(isLiveEvent), truncated: false };
 
   const wanted = Math.min(total, cap);
   const offsets: number[] = [];
@@ -69,5 +82,5 @@ export async function loadEventsAfter(
     if (r.error) throw new Error(r.error.message);
     rows.push(...((r.data ?? []) as RawEvent[]).map(normalizeEvent));
   }
-  return { events: rows, truncated: total > cap };
+  return { events: rows.filter(isLiveEvent), truncated: total > cap };
 }

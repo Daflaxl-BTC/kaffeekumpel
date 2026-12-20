@@ -65,7 +65,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
         {isAdmin ? (
           <div className="space-y-6">
             <GroupSettingsForm group={group} />
-            <MemberAccess slug={slug} openJoin={group.open_join} members={accessMembers} />
+            <MemberAccess slug={slug} openJoin={group.open_join} members={accessMembers} meId={ctx.me.id} />
             <OwnTags slug={slug} tags={ownTags} />
           </div>
         ) : (

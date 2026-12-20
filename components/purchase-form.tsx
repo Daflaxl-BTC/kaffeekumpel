@@ -30,6 +30,7 @@ export function PurchaseForm({ slug, products, currency }: Props) {
     const amt = parseFloat(amount.replace(",", "."));
     if (!Number.isFinite(amt) || amt <= 0)
       return toast.error("Betrag ungültig");
+    if (amt > 500) return toast.error("Ein Einkauf darf höchstens 500 € betragen.");
 
     const fd = new FormData();
     fd.set("slug", slug);
@@ -39,7 +40,11 @@ export function PurchaseForm({ slug, products, currency }: Props) {
 
     startTransition(async () => {
       try {
-        await addPurchase(fd);
+        const res = await addPurchase(fd);
+        if (!res.ok) {
+          toast.error(res.message);
+          return;
+        }
         showMoment("purchase", {
           sub: `${finalProduct} für ${amt.toFixed(2).replace(".", ",")} ${currency === "EUR" ? "€" : currency}. Danke fürs Besorgen!`,
         });

@@ -16,7 +16,7 @@ import { parseCarry, settleWithKasse } from "@/lib/settlement/calculate";
 import type { SessionPayload } from "@/lib/auth/session";
 import { ApiError } from "@/lib/api/http";
 import { loadGroup, toGroupBlock, NOT_A_MEMBER } from "@/lib/api/context";
-import { loadEventsAfter, normalizeEvent } from "@/lib/api/events-load";
+import { isLiveEvent, loadEventsAfter, normalizeEvent } from "@/lib/api/events-load";
 import { initBountyForNewGroup } from "@/lib/bounty/seed";
 import { listTasks } from "@/lib/bounty/store";
 import { presentTasks } from "@/lib/bounty/present";
@@ -34,6 +34,7 @@ import type {
   ProductRow,
   GroupSnapshot,
   PublicMember,
+  JoinMember,
 } from "@/lib/api/types";
 
 export const CreateGroupSchema = z.object({
@@ -139,8 +140,12 @@ export async function joinGroupCore(input: JoinInput): Promise<SessionPayload> {
       .insert({ group_id: group.id, name: input.newName })
       .select("id, name")
       .single();
+    if (error?.code === "23505") {
+      throw new ApiError(409, "name_taken", "Diesen Namen gibt es in der Kasse schon. Bitte wähl einen anderen.");
+    }
     if (error || !member) {
-      throw new ApiError(409, "join_failed", error?.message ?? "Konnte nicht beitreten");
+      if (error) console.error("[join] Beitritt fehlgeschlagen:", error.code, error.message);
+      throw new ApiError(409, "join_failed", "Der Beitritt hat nicht geklappt. Bitte versuch es noch einmal.");
     }
     memberId = member.id;
     memberName = member.name;
@@ -154,14 +159,16 @@ export async function joinGroupCore(input: JoinInput): Promise<SessionPayload> {
 /** Öffentliche Mitgliederliste (ohne PII) für den Join-Screen. */
 export async function listPublicMembers(
   slug: string,
-): Promise<{ name: string; verification_required: boolean; members: PublicMember[] }> {
+): Promise<{ name: string; verification_required: boolean; members: JoinMember[] }> {
   const sb = supabaseService();
   const { data: group } = await sb.from("groups").select("*").eq("slug", slug).single();
   if (!group) throw new ApiError(404, "group_not_found", "Gruppe nicht gefunden");
 
+  // Ohne Rolle: Wer nur das Kürzel kennt, soll nicht sehen, wer die Kasse verwaltet.
+  // Die App liest die Rolle hier tolerant und nimmt sonst "member" an.
   const { data: members } = await sb
     .from("members")
-    .select("id, name, role")
+    .select("id, name")
     .eq("group_id", group.id)
     .eq("active", true)
     .order("created_at", { ascending: true });
@@ -170,7 +177,7 @@ export async function listPublicMembers(
     name: group.name,
     // Additiv: sagt der App vorab, ob bestehende Mitglieder einen Code brauchen.
     verification_required: joinNeedsVerification(group as { open_join?: unknown }),
-    members: ((members ?? []) as PublicMember[]),
+    members: (members ?? []) as JoinMember[],
   };
 }
 
@@ -232,7 +239,11 @@ export async function loadGroupState(session: SessionPayload, opts: GroupStateOp
 
   const memberList = (membersRes.data ?? []) as MemberRow[];
   const productList = (productsRes.data ?? []) as ProductRow[];
-  const recentEvents = ((recentRes.data ?? []) as EventRow[]).map(normalizeEvent);
+  // Verlauf: Die Website zeigt Stornos durchgestrichen. Die App kennt das Feld noch nicht und
+  // würde sie wie gültige Buchungen anzeigen, also bekommt sie nur gültige.
+  const recentEvents = ((recentRes.data ?? []) as EventRow[])
+    .map(normalizeEvent)
+    .filter((e) => opts.channel !== "app" || isLiveEvent(e));
 
   const coveredFrom = lastSettlementRes.data?.covered_to
     ? new Date(lastSettlementRes.data.covered_to as string).toISOString()
@@ -321,6 +332,15 @@ export async function loadGroupState(session: SessionPayload, opts: GroupStateOp
     recommendations: getPublicRecommendations(process.env as AffiliateEnv, opts.channel ?? "web"),
   });
 
+  // Namen ehemaliger oder entfernter Mitglieder, die im Verlauf noch vorkommen.
+  const activeIdsForFeed = new Set(memberList.map((m) => m.id));
+  const missingIds = [...new Set(recentEvents.map((e) => e.member_id))].filter((id) => !activeIdsForFeed.has(id));
+  let formerMembers: { id: string; name: string }[] = [];
+  if (missingIds.length > 0) {
+    const { data } = await sb.from("members").select("id, name").eq("group_id", group.id).in("id", missingIds);
+    formerMembers = (data ?? []) as { id: string; name: string }[];
+  }
+
   const me = memberList.find((m) => m.id === session.member_id);
   // Wer die Kasse verlassen hat, liest mit einem alten Cookie oder Token nichts mehr.
   if (!me) throw new ApiError(401, "unauthenticated", NOT_A_MEMBER);
@@ -343,10 +363,12 @@ export async function loadGroupState(session: SessionPayload, opts: GroupStateOp
         paypal_handle: me.paypal_handle ?? null,
       },
       my_open_debt_cents: myOpenDebtCents,
+      covered_from: coveredFrom,
       kasse_cents: kasseCents,
       coffee_times: coffeeTimes,
       calendar,
       members: memberList.map((m) => ({ id: m.id, name: m.name, role: m.role })),
+      former_members: formerMembers,
       events: recentEvents,
       products: productList,
       // Offene Beträge ehemaliger Mitglieder stehen nur in der Abrechnung.

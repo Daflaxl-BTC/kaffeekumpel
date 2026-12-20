@@ -72,13 +72,32 @@ export function jsonOk(data: unknown, status = 200): NextResponse {
   });
 }
 
+/** Allgemeine Meldung für interne Fehler. Details gehören ins Log, nicht zum Client. */
+export const GENERIC_ERROR_MESSAGE = "Das hat gerade nicht geklappt. Bitte versuch es noch einmal.";
+
+/** Codes, deren Meldung rohe Datenbank- oder Systemtexte tragen kann. */
+const INTERNAL_CODES = new Set(["db_error", "server_error", "settlement_failed"]);
+
+/**
+ * Was der Client von einem ApiError zu sehen bekommt. Interne Fehler (500 oder
+ * ein interner Code) werden geloggt und durch eine allgemeine Meldung ersetzt;
+ * alle übrigen Meldungen sind von Hand geschrieben und bleiben.
+ */
+export function publicErrorMessage(err: ApiError): string {
+  if (err.status === 500 || INTERNAL_CODES.has(err.code)) {
+    console.error(`[api] ${err.code}:`, err.message);
+    return GENERIC_ERROR_MESSAGE;
+  }
+  return err.message;
+}
+
 export function jsonError(err: unknown): NextResponse {
   if (err instanceof ApiError) {
     const headers: Record<string, string> = {};
     const retry = err.details?.retry_after_seconds;
     if (typeof retry === "number") headers["Retry-After"] = String(retry);
     return NextResponse.json(
-      { error: err.code, message: err.message, ...(err.details ?? {}) },
+      { error: err.code, message: publicErrorMessage(err), ...(err.details ?? {}) },
       { status: err.status, headers },
     );
   }
@@ -95,7 +114,6 @@ export function jsonError(err: unknown): NextResponse {
       { status: 422 },
     );
   }
-  const message = err instanceof Error ? err.message : "Unbekannter Fehler";
-  console.error("[api] unhandled error:", message);
-  return NextResponse.json({ error: "server_error", message }, { status: 500 });
+  console.error("[api] unhandled error:", err instanceof Error ? err.message : err);
+  return NextResponse.json({ error: "server_error", message: GENERIC_ERROR_MESSAGE }, { status: 500 });
 }

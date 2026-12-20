@@ -50,7 +50,7 @@ export default function DatenschutzPage() {
     <main className="px-5 pt-10 sm:px-8 sm:pt-16 max-w-2xl mx-auto text-espresso [&_a]:underline-offset-4 [&_code]:rounded [&_code]:bg-hafer [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-[0.9em]">
       <h1 className="kk-h2 mb-2">Datenschutzerklärung</h1>
       <p className="text-sm text-roest mb-8">
-        Stand: {hosting.stand}. Abschnitt {nr(8)} sowie Abschnitte {nr(10)} bis {nr(12)} ergänzt am 13. Dezember 2026, Abschnitt 2 um die Anmeldung per Code und Abschnitt {nr(10)} um das Amazon EU-Partnerprogramm ergänzt am 19. Dezember 2026.
+        Stand: {hosting.stand}. Abschnitt {nr(8)} sowie Abschnitte {nr(10)} bis {nr(12)} ergänzt am 13. Dezember 2026, Abschnitt 2 um die Anmeldung per Code und Abschnitt {nr(10)} um das Amazon EU-Partnerprogramm ergänzt am 19. Dezember 2026, Abschnitte {nr(6)} und {nr(8)} um Jahresrückblick, Storno und Missbrauchsschutz ergänzt am 20. Dezember 2026.
       </p>
 
       <section className="space-y-8 leading-relaxed">
@@ -149,9 +149,9 @@ export default function DatenschutzPage() {
         </Abschnitt>
         )}
 
-        <Abschnitt titel={`${nr(6)}. Monatsrückblick (PDF)`}>
+        <Abschnitt titel={`${nr(6)}. Monats- und Jahresrückblick`}>
           <p>
-            Wenn ein Mitglied den Rückblick als PDF abruft, lassen wir Überschrift, eine Anekdote und
+            Wenn ein Mitglied einen Monats- oder Jahresrückblick abruft, lassen wir Überschrift, eine Anekdote und
             kurze persönliche Sätze von einem KI-Modell der Anthropic PBC, 548 Market St, PMB 90375,
             San Francisco, CA 94104, USA, formulieren. Dafür übermitteln wir nur Kennzahlen: Zeitraum, Anzahl
             der Mitglieder, Tassen, Beträge und Tagesverläufe. Namen von Personen und den Namen der
@@ -178,8 +178,15 @@ export default function DatenschutzPage() {
           <p>
             Die Daten einer Gruppe speichern wir, solange die Gruppe genutzt wird. Auf Wunsch löschen wir
             eine Gruppe oder einzelne Angaben vollständig; schreibt uns dazu an die oben genannte
-            Adresse. IP-Adressen nutzen wir sonst nur kurz im Arbeitsspeicher, um zu viele Anfragen in
-            kurzer Zeit abzuwehren; gespeichert werden sie dabei nicht.
+            Adresse. Um zu viele Anfragen in kurzer Zeit abzuwehren, zählt unser Hoster Vercel die
+            Anfragen je IP-Adresse jeweils für eine Minute; auch unsere Anwendung nutzt IP-Adressen dafür
+            nur kurz im Arbeitsspeicher (Art. 6 Abs. 1 lit. f DSGVO, Schutz vor Missbrauch).
+          </p>
+          <p>
+            Buchungen bleiben gespeichert, damit Verlauf, Abrechnung und Jahresrückblick einer Gruppe
+            vollständig sind. Eine stornierte Buchung bleibt als storniert markiert erhalten und zählt nicht
+            mehr mit. Entfernt die Verwaltung ein Mitglied, löschen wir dessen E-Mail-Adresse und
+            PayPal-Namen; der Name bleibt bei den bisherigen Buchungen der Gruppe stehen.
           </p>
           <p>
             Eure eigenen Angaben könnt ihr selbst löschen: Unter „Mein Bereich“ gibt es den

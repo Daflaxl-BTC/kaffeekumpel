@@ -175,11 +175,12 @@ export function GroupView({
             </h2>
             <EventFeed
               events={snapshot.events}
-              members={snapshot.members}
+              members={[...snapshot.members, ...snapshot.former_members]}
               products={snapshot.products}
               coffeePriceCents={group.coffee_price_cents}
               currency={group.currency}
               tasks={tasks.map((t) => ({ id: t.id, title: t.title }))}
+              storno={{ slug, meId: me.member_id, isAdmin, coveredFrom: snapshot.covered_from }}
             />
           </section>
 
@@ -203,7 +204,7 @@ export function GroupView({
           </section>
 
           <section aria-label="Rückblick">
-            <RecapDownload slug={slug} />
+            <RecapDownload slug={slug} groupCreatedAt={group.created_at} />
           </section>
         </div>
       </div>

@@ -35,10 +35,13 @@ export interface RecapMember {
   personal_comment?: string;
 }
 
+/** Überweisung aus einer im Zeitraum abgeschlossenen Abrechnung. */
 export interface RecapTransfer {
   from_name: string;
   to_name: string;
   amount_cents: number;
+  /** true = als bezahlt abgehakt. Dann gibt es keinen PayPal-Link. */
+  paid?: boolean;
   paypal_url?: string | null;
 }
 

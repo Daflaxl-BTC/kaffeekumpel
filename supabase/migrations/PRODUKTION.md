@@ -22,3 +22,9 @@ Eingespielt am 15.11.2026 und geprüft: anon und authenticated haben kein SELECT
 Offen: die fehlenden Dateien aus Produktion ins Repo holen (`supabase link`, dann `supabase migration fetch`), damit ein frisches Setup denselben Stand erreicht. Bis dahin ist Produktion die Quelle der Wahrheit.
 
 Außerdem: `invite_events` verspricht laut Tabellenkommentar 90 Tage Aufbewahrung per pg_cron. Einen solchen Job gibt es nicht, pg_cron ist nicht aktiv. Die Tabelle ist leer, der Code schreibt nicht hinein. Wird die Telemetrie eingeschaltet, braucht sie vorher den Löschjob und einen Absatz in der Datenschutzerklärung.
+
+## Stand 20.12.2026
+
+Geprüft im SQL-Editor: `access_codes` und `groups.open_join` sind in Produktion vorhanden (Migration 20261219110000 eingespielt), 66 von 67 Kassen verlangen beim Wiedereinstieg einen Code, anon darf `groups` und `members` nicht lesen, keine Auth-Nutzer, keine Storage-Buckets. Die Tabelle `supabase_migrations.schema_migrations` führt die Dezember-Migrationen nicht, weil sie über den SQL-Editor eingespielt wurden.
+
+`20261220100000_event_void.sql` (Storno ohne Löschen, zwei leere Spalten und ein Index) am 20.12.2026 mit Freigabe über den SQL-Editor eingespielt und geprüft: Spalten `voided_at`, `voided_by` und Index `events_member_time_idx` vorhanden; ein Storno in der Testkasse TC3AQ6 über die Vorschau hat funktioniert.

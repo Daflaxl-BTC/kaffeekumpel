@@ -89,3 +89,41 @@ export function decideEmailSend(recentCreatedAt: readonly string[], now: Date = 
   }
   return { allowed: true, retry_after_seconds: 0, reason: "ok" };
 }
+
+// ---------------------------------------------------------------------------
+// Tagesbudgets: gegen Raten über Wochen und gegen Mails als Spamschleuder
+// ---------------------------------------------------------------------------
+
+/** Höchstens so viele E-Mail-Codes je Mitglied in 24 Stunden. */
+export const EMAIL_CODES_PER_DAY = 5;
+/** Nach so vielen Fehlversuchen in 24 Stunden gibt es keine E-Mail-Codes mehr, nur noch die Verwaltung hilft. */
+export const FAILED_ATTEMPTS_PER_DAY = 15;
+/** Höchstens so viele E-Mail-Codes an dieselbe Adresse in 24 Stunden, über alle Mitglieder und Kassen. */
+export const EMAIL_CODES_PER_ADDRESS_PER_DAY = 8;
+/** Höchstens so viele E-Mail-Codes je Stunde insgesamt. Darüber stimmt etwas nicht. */
+export const EMAIL_CODES_GLOBAL_PER_HOUR = 200;
+
+export interface EmailBudgetCounts {
+  memberDay: number;
+  failedDay: number;
+  addressDay: number;
+  globalHour: number;
+}
+
+export type EmailBudgetDecision =
+  | { allowed: true }
+  | { allowed: false; reason: "member_day" | "failed_day" | "address_day" | "global_hour" };
+
+/** Reine Entscheidung über die Tagesbudgets. Reihenfolge: das Strengste zuerst. */
+export function decideEmailBudget(c: EmailBudgetCounts): EmailBudgetDecision {
+  if (c.globalHour >= EMAIL_CODES_GLOBAL_PER_HOUR) return { allowed: false, reason: "global_hour" };
+  if (c.failedDay >= FAILED_ATTEMPTS_PER_DAY) return { allowed: false, reason: "failed_day" };
+  if (c.memberDay >= EMAIL_CODES_PER_DAY) return { allowed: false, reason: "member_day" };
+  if (c.addressDay >= EMAIL_CODES_PER_ADDRESS_PER_DAY) return { allowed: false, reason: "address_day" };
+  return { allowed: true };
+}
+
+/** Für ilike: Platzhalter in E-Mail-Adressen (vor allem "_") wörtlich nehmen. */
+export function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}
