@@ -175,7 +175,7 @@ export function GroupView({
             </h2>
             <EventFeed
               events={snapshot.events}
-              members={snapshot.members}
+              members={[...snapshot.members, ...snapshot.former_members]}
               products={snapshot.products}
               coffeePriceCents={group.coffee_price_cents}
               currency={group.currency}

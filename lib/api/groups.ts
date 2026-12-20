@@ -332,6 +332,15 @@ export async function loadGroupState(session: SessionPayload, opts: GroupStateOp
     recommendations: getPublicRecommendations(process.env as AffiliateEnv, opts.channel ?? "web"),
   });
 
+  // Namen ehemaliger oder entfernter Mitglieder, die im Verlauf noch vorkommen.
+  const activeIdsForFeed = new Set(memberList.map((m) => m.id));
+  const missingIds = [...new Set(recentEvents.map((e) => e.member_id))].filter((id) => !activeIdsForFeed.has(id));
+  let formerMembers: { id: string; name: string }[] = [];
+  if (missingIds.length > 0) {
+    const { data } = await sb.from("members").select("id, name").eq("group_id", group.id).in("id", missingIds);
+    formerMembers = (data ?? []) as { id: string; name: string }[];
+  }
+
   const me = memberList.find((m) => m.id === session.member_id);
   // Wer die Kasse verlassen hat, liest mit einem alten Cookie oder Token nichts mehr.
   if (!me) throw new ApiError(401, "unauthenticated", NOT_A_MEMBER);
@@ -359,6 +368,7 @@ export async function loadGroupState(session: SessionPayload, opts: GroupStateOp
       coffee_times: coffeeTimes,
       calendar,
       members: memberList.map((m) => ({ id: m.id, name: m.name, role: m.role })),
+      former_members: formerMembers,
       events: recentEvents,
       products: productList,
       // Offene Beträge ehemaliger Mitglieder stehen nur in der Abrechnung.

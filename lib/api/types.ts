@@ -127,6 +127,8 @@ export interface GroupSnapshot {
   /** Adressen des Kalenderabos dieser Kasse. Geheim: Wer sie kennt, sieht Name der Kasse und Kaffeezeiten. */
   calendar: CalendarLinks;
   members: PublicMember[];
+  /** Additiv: Namen nicht mehr aktiver Mitglieder, die im Verlauf (`events`) vorkommen. */
+  former_members: { id: string; name: string }[];
   events: EventRow[];
   products: ProductRow[];
   balances: MemberBalance[];

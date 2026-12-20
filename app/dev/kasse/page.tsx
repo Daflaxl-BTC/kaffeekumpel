@@ -78,6 +78,7 @@ function sample(now: Date): GroupSnapshot {
       { id: anna.member_id, name: anna.name, role: "member" },
       { id: mira.member_id, name: mira.name, role: "member" },
     ],
+    former_members: [],
     events: [
       ev(1, tom.member_id, "coffee", 3),
       ev(2, anna.member_id, "coffee", 6),
