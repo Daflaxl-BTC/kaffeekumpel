@@ -32,6 +32,8 @@ import {
 const MAX_TOKENS_TITLE = 40;
 const MAX_TOKENS_FUNFACT = 80;
 const MAX_TOKENS_MEMBER = 120;
+/** Höchstzahl persönlicher Modellsätze je Rückblick. */
+export const MAX_MODEL_COMMENTS = 30;
 
 /**
  * Gemeinsamer Client mit 10 s Zeitlimit und ohne Wiederholungen: Hängt die
@@ -177,19 +179,27 @@ export async function enrichRecapWithClaude(input: RecapInput): Promise<RecapInp
       ? activeDrinkers.reduce((a, b) => a + b.coffees, 0) / activeDrinkers.length
       : 0;
 
+  // Kostenbremse: persönliche Sätze vom Modell nur für Mitglieder, die im Zeitraum
+  // getrunken haben, und höchstens für die MAX_MODEL_COMMENTS fleißigsten.
+  // Alle übrigen bekommen den festen Textbaustein.
+  const withModel = new Set(
+    [...input.members]
+      .filter((m) => m.coffees > 0)
+      .sort((a, b) => b.coffees - a.coffees)
+      .slice(0, MAX_MODEL_COMMENTS)
+      .map((m) => m.id),
+  );
+
   const memberResults = await Promise.allSettled(
     input.members.map((m) =>
-      callClaude({
-        client,
-        system: PERSONAL_COMMENT_SYSTEM_PROMPT,
-        user: buildMemberUserMessage(
-          m,
-          avgCoffees,
-          input.stats.total_coffees,
-          input.period.label_de,
-        ),
-        maxTokens: MAX_TOKENS_MEMBER,
-      }),
+      !withModel.has(m.id)
+        ? Promise.resolve(null)
+        : callClaude({
+            client,
+            system: PERSONAL_COMMENT_SYSTEM_PROMPT,
+            user: buildMemberUserMessage(m, avgCoffees, input.stats.total_coffees, input.period.label_de),
+            maxTokens: MAX_TOKENS_MEMBER,
+          }),
     ),
   );
 

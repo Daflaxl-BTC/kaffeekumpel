@@ -145,9 +145,11 @@ function renderTransferRow(
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#7A4E32" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <path d="M5 12h14"/><path d="m13 5 7 7-7 7"/>
     </svg>`;
-  const paypalBadge = t.paypal_url
-    ? `<a href="${esc(t.paypal_url)}" class="pay-link">PayPal</a>`
-    : `<span class="pay-link muted">offen</span>`;
+  const paypalBadge = t.paid
+    ? `<span class="pay-link muted">bezahlt</span>`
+    : t.paypal_url
+      ? `<a href="${esc(t.paypal_url)}" class="pay-link">PayPal</a>`
+      : `<span class="pay-link muted">offen</span>`;
   return `
     <tr class="${idx % 2 === 0 ? "" : "alt"}">
       <td class="who">
@@ -222,7 +224,7 @@ export function renderRecapHtml(input: RecapInput): string {
   const settlementBody =
     transfers.length > 0
       ? transfers.map((t, i) => renderTransferRow(t, i, group.currency)).join("")
-      : `<tr><td colspan="5" class="empty">Alle sind ausgeglichen.</td></tr>`;
+      : `<tr><td colspan="5" class="empty">In diesem Zeitraum wurde nicht abgerechnet.</td></tr>`;
 
   const memberCards = members.length
     ? members
@@ -489,7 +491,7 @@ export function renderRecapHtml(input: RecapInput): string {
     <h2 class="section-title">Kaffees pro ${daily.length > 45 ? "Monat" : "Tag"}</h2>
     <div class="chart">${renderChart(daily)}</div>
 
-    <h2 class="section-title">Wer schuldet wem</h2>
+    <h2 class="section-title">Abrechnungen im Zeitraum</h2>
     <div class="settlement">
       <table>
         <thead>

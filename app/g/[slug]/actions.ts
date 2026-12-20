@@ -12,9 +12,10 @@ import {
   requestAccessCodeCore,
   type CodeRequestResult,
 } from "@/lib/api/access";
-import { ApiError } from "@/lib/api/http";
+import { ApiError, publicErrorMessage } from "@/lib/api/http";
 import { claimTaskCore, completeTaskCore, releaseTaskCore } from "@/lib/api/tasks";
 import { callRoundCore } from "@/lib/api/round";
+import { removeMemberCore, voidEventCore } from "@/lib/api/void";
 import { updateSettingsCore, type SettingsInput } from "@/lib/api/settings";
 import { claimTagCore, createGroupTagCore, releaseGroupTagCore, type GroupTag } from "@/lib/api/tags";
 import { parseTagCode } from "@/lib/tags";
@@ -25,13 +26,16 @@ const TapSchema = z.object({
   type: z.enum(["coffee", "cleaning", "refill"]),
 });
 
-export async function tapEvent(input: { slug: string; type: "coffee" | "cleaning" | "refill" }) {
-  const { slug, type } = TapSchema.parse(input);
-  const session = await readSessionCookie(slug);
-  if (!session) throw new Error("Nicht eingeloggt");
-
-  await createEvent(session, { type });
-  revalidatePath(`/g/${slug}`);
+export async function tapEvent(input: { slug: string; type: "coffee" | "cleaning" | "refill" }): Promise<ActionResult> {
+  try {
+    const { slug, type } = TapSchema.parse(input);
+    const session = await sessionFor(slug);
+    await createEvent(session, { type });
+    revalidatePath(`/g/${slug}`);
+    return { ok: true };
+  } catch (err) {
+    return fail(err);
+  }
 }
 
 const PurchaseSchema = z.object({
@@ -41,23 +45,26 @@ const PurchaseSchema = z.object({
   note: z.string().max(200).optional(),
 });
 
-export async function addPurchase(formData: FormData) {
-  const input = PurchaseSchema.parse({
-    slug: formData.get("slug"),
-    productName: formData.get("productName"),
-    amountEuro: formData.get("amountEuro"),
-    note: formData.get("note") ?? undefined,
-  });
-  const session = await readSessionCookie(input.slug);
-  if (!session) throw new Error("Nicht eingeloggt");
-
-  await createEvent(session, {
-    type: "purchase",
-    productName: input.productName,
-    amountEuro: input.amountEuro,
-    note: input.note,
-  });
-  revalidatePath(`/g/${input.slug}`);
+export async function addPurchase(formData: FormData): Promise<ActionResult> {
+  try {
+    const input = PurchaseSchema.parse({
+      slug: formData.get("slug"),
+      productName: formData.get("productName"),
+      amountEuro: formData.get("amountEuro"),
+      note: formData.get("note") ?? undefined,
+    });
+    const session = await sessionFor(input.slug);
+    await createEvent(session, {
+      type: "purchase",
+      productName: input.productName,
+      amountEuro: input.amountEuro,
+      note: input.note,
+    });
+    revalidatePath(`/g/${input.slug}`);
+    return { ok: true };
+  } catch (err) {
+    return fail(err);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -73,7 +80,7 @@ export type ActionResult<T extends object = object> =
   | { ok: false; code: string; message: string };
 
 function fail(err: unknown): { ok: false; code: string; message: string } {
-  if (err instanceof ApiError) return { ok: false, code: err.code, message: err.message };
+  if (err instanceof ApiError) return { ok: false, code: err.code, message: publicErrorMessage(err) };
   if (err instanceof z.ZodError) return { ok: false, code: "invalid_input", message: "Die Eingabe ist ungültig." };
   console.error("[actions]", err instanceof Error ? err.message : err);
   return { ok: false, code: "server_error", message: "Das hat gerade nicht geklappt. Bitte versuch es noch einmal." };
@@ -264,6 +271,37 @@ export async function releaseOwnTagAction(input: { slug: string; code: string })
     await releaseGroupTagCore(await sessionFor(slug), input.code);
     revalidatePath(`/g/${slug}/settings`);
     return { ok: true };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Storno und Mitglied entfernen (Daten bleiben erhalten, siehe lib/api/void.ts)
+// ---------------------------------------------------------------------------
+
+const VoidSchema = z.object({ slug: SlugSchema, eventId: z.string().uuid() });
+
+export async function voidEventAction(input: { slug: string; eventId: string }): Promise<ActionResult> {
+  try {
+    const { slug, eventId } = VoidSchema.parse(input);
+    await voidEventCore(await sessionFor(slug), eventId);
+    revalidatePath(`/g/${slug}`);
+    return { ok: true };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+const RemoveSchema = z.object({ slug: SlugSchema, memberId: z.string().uuid() });
+
+export async function removeMemberAction(input: { slug: string; memberId: string }): Promise<ActionResult<{ name: string }>> {
+  try {
+    const { slug, memberId } = RemoveSchema.parse(input);
+    const res = await removeMemberCore(await sessionFor(slug), memberId);
+    revalidatePath(`/g/${slug}`);
+    revalidatePath(`/g/${slug}/settings`);
+    return { ok: true, name: res.name };
   } catch (err) {
     return fail(err);
   }

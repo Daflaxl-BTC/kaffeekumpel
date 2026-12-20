@@ -20,8 +20,58 @@ export const EventInputSchema = z.discriminatedUnion("type", [
 ]);
 export type EventInput = z.infer<typeof EventInputSchema>;
 
-export async function createEvent(session: SessionPayload, input: EventInput): Promise<void> {
+/** Höchstbetrag je Einkauf. Größere Beträge sind in einer Kaffeekasse unplausibel und ein Missbrauchsweg. */
+export const MAX_PURCHASE_CENTS = 50_000;
+/** Buchungsbremse je Mitglied: so viel tippt niemand von Hand. */
+export const MAX_EVENTS_PER_MINUTE = 10;
+export const MAX_EVENTS_PER_DAY = 100;
+
+export function purchaseTooHigh(amountEuro: number): boolean {
+  return Math.round(amountEuro * 100) > MAX_PURCHASE_CENTS;
+}
+
+export type BrakeDecision = { allowed: true } | { allowed: false; reason: "minute" | "day" };
+
+/** Reine Entscheidung der Buchungsbremse aus den Zählern der letzten Minute und des letzten Tages. */
+export function decideEventBrake(lastMinute: number, lastDay: number): BrakeDecision {
+  if (lastMinute >= MAX_EVENTS_PER_MINUTE) return { allowed: false, reason: "minute" };
+  if (lastDay >= MAX_EVENTS_PER_DAY) return { allowed: false, reason: "day" };
+  return { allowed: true };
+}
+
+async function enforceEventBrake(session: SessionPayload, now: Date): Promise<void> {
+  const sb = supabaseService();
+  const count = (sinceMs: number) =>
+    sb
+      .from("events")
+      .select("id", { count: "exact", head: true })
+      .eq("member_id", session.member_id)
+      .gt("created_at", new Date(now.getTime() - sinceMs).toISOString());
+  const [minute, day] = await Promise.all([count(60_000), count(24 * 60 * 60_000)]);
+  // Zählen ist eine Bremse, keine Voraussetzung: Fehlt die Antwort, bucht es trotzdem.
+  if (minute.error || day.error) {
+    console.error("[events] Buchungsbremse nicht prüfbar:", minute.error?.code ?? day.error?.code);
+    return;
+  }
+  const decision = decideEventBrake(minute.count ?? 0, day.count ?? 0);
+  if (!decision.allowed) {
+    throw new ApiError(
+      429,
+      "too_many_events",
+      decision.reason === "minute"
+        ? "Das waren gerade sehr viele Buchungen auf einmal. Bitte warte kurz."
+        : "Für heute sind es schon sehr viele Buchungen. Morgen geht es weiter; bei einem Fehler hilft eure Verwaltung.",
+      { retry_after_seconds: decision.reason === "minute" ? 60 : 3600 },
+    );
+  }
+}
+
+export async function createEvent(session: SessionPayload, input: EventInput, now: Date = new Date()): Promise<void> {
   await assertActiveMember(session);
+  if (input.type === "purchase" && purchaseTooHigh(input.amountEuro)) {
+    throw new ApiError(422, "amount_too_high", "Ein Einkauf darf höchstens 500 € betragen.");
+  }
+  await enforceEventBrake(session, now);
   const sb = supabaseService();
 
   if (input.type !== "purchase") {

@@ -6,6 +6,7 @@
 
 import { z } from "zod";
 import { supabaseService } from "@/lib/supabase/server";
+import { isLiveEvent } from "@/lib/api/events-load";
 import type { SessionPayload } from "@/lib/auth/session";
 import { ApiError } from "@/lib/api/http";
 import { loadMemberContext, type MemberContext } from "@/lib/api/context";
@@ -48,7 +49,11 @@ async function presentOne(ctx: MemberContext, taskId: string, now: Date): Promis
       .limit(1000),
   ]);
   const members = (membersRes.data ?? []) as MemberRow[];
-  const events = ((eventsRes.data ?? []) as { member_id: string; type: string; task_id?: string | null; created_at: string }[]).filter(isChoreEvent);
+  const events = (
+    (eventsRes.data ?? []) as { member_id: string; type: string; task_id?: string | null; created_at: string; voided_at?: string | null }[]
+  )
+    .filter(isLiveEvent)
+    .filter(isChoreEvent);
   const tasks = presentTasks(rows ?? [], members, events, ctx.group.coffee_price_cents, now);
   const task = tasks.find((t) => t.id === taskId);
   if (!task) throw new ApiError(404, "task_not_found", "Aufgabe nicht gefunden");

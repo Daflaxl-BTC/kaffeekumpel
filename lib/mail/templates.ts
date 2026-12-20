@@ -28,7 +28,8 @@ export interface AccessCodeMailInput {
 export function accessCodeMail(input: AccessCodeMailInput): MailMessage {
   const group = oneLine(input.groupName);
   const name = oneLine(input.memberName);
-  const subject = `${input.code} ist dein Code für ${group}`;
+  // Fester Betreff ohne Kassennamen: Der ist frei wählbar und darf keine Botschaft in unserem Namen tragen.
+  const subject = `${input.code} ist dein Code für Kaffeekumpel`;
   const text = [
     `Hallo ${name},`,
     "",

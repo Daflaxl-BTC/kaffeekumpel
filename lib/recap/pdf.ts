@@ -88,7 +88,28 @@ async function launchServerless(): Promise<Browser> {
   });
 }
 
+/** Höchstens so viele Chromium-Läufe gleichzeitig je Instanz: Jeder braucht einige hundert MB. */
+export const MAX_PARALLEL_PDF = 2;
+let running = 0;
+
+export class PdfBusyError extends Error {
+  constructor() {
+    super("Gerade entstehen schon andere Rückblicke. Bitte versuch es gleich noch einmal.");
+    this.name = "PdfBusyError";
+  }
+}
+
 export async function renderHtmlToPdf(html: string): Promise<Uint8Array> {
+  if (running >= MAX_PARALLEL_PDF) throw new PdfBusyError();
+  running += 1;
+  try {
+    return await renderNow(html);
+  } finally {
+    running -= 1;
+  }
+}
+
+async function renderNow(html: string): Promise<Uint8Array> {
   const isProd =
     process.env.VERCEL === "1" ||
     process.env.AWS_EXECUTION_ENV ||
@@ -97,6 +118,15 @@ export async function renderHtmlToPdf(html: string): Promise<Uint8Array> {
   const browser = isProd ? await launchServerless() : await launchLocal();
   try {
     const page = await browser.newPage();
+    // Härtung: Der Rückblick ist reines HTML mit eingebetteten Bildern (data:).
+    // Kein JavaScript, keine Anfragen nach draußen.
+    await page.setJavaScriptEnabled(false);
+    await page.setRequestInterception(true);
+    page.on("request", (request) => {
+      const url = request.url();
+      if (url.startsWith("data:") || url === "about:blank") void request.continue();
+      else void request.abort();
+    });
     await page.setContent(html, { waitUntil: "networkidle0" });
     const pdf = await page.pdf({
       format: "A4",

@@ -45,7 +45,12 @@ export function EventButtons({ slug, coffeePriceCents, currency, bountyEnabled =
     if (type === "cleaning") showMoment("clean");
     startTransition(async () => {
       try {
-        await tapEvent({ slug, type });
+        const res = await tapEvent({ slug, type });
+        if (!res.ok) {
+          setJustDone(null);
+          toast.error(res.message);
+          return;
+        }
         if (type === "coffee") toast.success(SUCCESS_TEXT[type]);
         setTimeout(() => setJustDone((prev) => (prev === type ? null : prev)), 1600);
       } catch {

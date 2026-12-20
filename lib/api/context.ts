@@ -84,5 +84,6 @@ export function toGroupBlock(group: GroupRow): GroupBlock {
     extras_cents_per_cup: intOrNull(group.extras_cents_per_cup),
     // Fehlt die Spalte noch, gilt das alte, offene Verhalten.
     open_join: group.open_join !== false,
+    created_at: new Date(group.created_at).toISOString(),
   };
 }

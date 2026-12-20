@@ -4,22 +4,40 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { createAccessCodeAction, saveSettingsAction } from "@/app/g/[slug]/actions";
+import { createAccessCodeAction, removeMemberAction, saveSettingsAction } from "@/app/g/[slug]/actions";
 
 interface Props {
   slug: string;
   openJoin: boolean;
   members: { id: string; name: string; has_email: boolean }[];
+  /** Eigenes Mitglied: sich selbst entfernt man über „Kasse verlassen“. */
+  meId: string;
 }
 
 /**
  * Verwaltung: Zugang für Mitglieder. Wer das Gerät wechselt, braucht einen Code.
  * Per E-Mail kommt er von allein, sonst erzeugt ihn hier die Verwaltung.
  */
-export function MemberAccess({ slug, openJoin, members }: Props) {
+export function MemberAccess({ slug, openJoin, members, meId }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [issued, setIssued] = useState<{ memberId: string; name: string; code: string } | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
+
+  const remove = (memberId: string) => {
+    if (pending) return;
+    startTransition(async () => {
+      const res = await removeMemberAction({ slug, memberId });
+      if (res.ok) {
+        toast.success(`${res.name} ist nicht mehr in der Kasse. Die Buchungen bleiben erhalten.`);
+        setRemoving(null);
+        if (issued?.memberId === memberId) setIssued(null);
+        router.refresh();
+      } else {
+        toast.error(res.message);
+      }
+    });
+  };
 
   const create = (memberId: string) => {
     if (pending) return;
@@ -86,6 +104,11 @@ export function MemberAccess({ slug, openJoin, members }: Props) {
         </div>
       )}
 
+      <p className="mt-3 text-sm text-roest">
+        Wer nicht mehr dazugehört oder unberechtigt beigetreten ist, lässt sich entfernen. Die Buchungen
+        bleiben für Abrechnung und Jahresrückblick erhalten; falsche Buchungen storniert ihr im Verlauf.
+      </p>
+
       <ul className="mt-4 divide-y divide-holz-200">
         {members.map((m) => (
           <li key={m.id} className="flex items-center justify-between gap-3 py-2.5">
@@ -95,9 +118,27 @@ export function MemberAccess({ slug, openJoin, members }: Props) {
                 {m.has_email ? "E-Mail hinterlegt, Code kommt per E-Mail" : "Keine E-Mail hinterlegt"}
               </p>
             </div>
-            <Button type="button" size="sm" variant="secondary" disabled={pending} onClick={() => create(m.id)}>
-              Zugangscode erzeugen
-            </Button>
+            {removing === m.id ? (
+              <div className="flex shrink-0 items-center gap-1.5" role="group" aria-label={`${m.name} entfernen bestätigen`}>
+                <Button type="button" size="sm" variant="danger" loading={pending} onClick={() => remove(m.id)}>
+                  Entfernen
+                </Button>
+                <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => setRemoving(null)}>
+                  Abbrechen
+                </Button>
+              </div>
+            ) : (
+              <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
+                <Button type="button" size="sm" variant="secondary" disabled={pending} onClick={() => create(m.id)}>
+                  Zugangscode erzeugen
+                </Button>
+                {m.id !== meId && (
+                  <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => setRemoving(m.id)}>
+                    Entfernen
+                  </Button>
+                )}
+              </div>
+            )}
           </li>
         ))}
       </ul>

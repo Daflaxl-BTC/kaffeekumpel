@@ -20,8 +20,11 @@ import {
   ADMIN_CODES_PER_HOUR,
   ADMIN_CODE_TTL_SECONDS,
   EMAIL_CODE_TTL_SECONDS,
+  decideEmailBudget,
   decideEmailSend,
+  escapeLikePattern,
   generateAccessCode,
+  type EmailBudgetDecision,
   hashAccessCode,
   isAccessCode,
   maskEmail,
@@ -76,6 +79,67 @@ export function accessCodeLink(slug: string, memberId: string, code: string): st
   return `${siteUrl()}/g/${slug}/join?${query.toString()}`;
 }
 
+const BUDGET_MESSAGES: Record<Exclude<EmailBudgetDecision, { allowed: true }>["reason"], string> = {
+  member_day: "Für heute haben wir dir schon genug Codes geschickt. Bitte schau in dein Postfach oder frag eure Verwaltung nach einem Zugangscode.",
+  failed_day: "Heute gab es zu viele falsche Eingaben. Bitte frag eure Verwaltung nach einem Zugangscode.",
+  address_day: "An diese Adresse sind heute schon genug Codes gegangen. Bitte frag eure Verwaltung nach einem Zugangscode.",
+  global_hour: "Der Versand von Codes ist gerade gebremst. Bitte versuch es später noch einmal oder frag eure Verwaltung.",
+};
+
+/**
+ * Tagesbudgets vor jedem E-Mail-Code: je Mitglied, nach Fehlversuchen, je
+ * Empfängeradresse über alle Kassen und insgesamt je Stunde. Schützt vor Raten
+ * über Wochen und davor, dass unser Absender als Spamschleuder dient.
+ */
+async function enforceEmailBudget(
+  sb: ReturnType<typeof supabaseService>,
+  memberId: string,
+  email: string,
+  now: Date,
+): Promise<void> {
+  const dayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
+  const hourAgo = new Date(now.getTime() - 60 * 60 * 1000).toISOString();
+
+  const [memberDay, attempts, sameAddress, globalHour] = await Promise.all([
+    sb.from("access_codes").select("id", { count: "exact", head: true }).eq("member_id", memberId).eq("via", "email").gt("created_at", dayAgo),
+    sb.from("access_codes").select("attempts").eq("member_id", memberId).gt("created_at", dayAgo),
+    sb.from("members").select("id").ilike("email", escapeLikePattern(email)).limit(100),
+    sb.from("access_codes").select("id", { count: "exact", head: true }).eq("via", "email").gt("created_at", hourAgo),
+  ]);
+  const firstError = memberDay.error ?? attempts.error ?? sameAddress.error ?? globalHour.error;
+  if (firstError) {
+    if (isSchemaMissing(firstError)) throw new ApiError(503, "feature_unavailable", NOT_READY);
+    throw new ApiError(500, "db_error", firstError.message);
+  }
+
+  const ids = ((sameAddress.data ?? []) as { id: string }[]).map((m) => m.id);
+  let addressDay = 0;
+  if (ids.length > 0) {
+    const { count, error } = await sb
+      .from("access_codes")
+      .select("id", { count: "exact", head: true })
+      .in("member_id", ids)
+      .eq("via", "email")
+      .gt("created_at", dayAgo);
+    if (error) throw new ApiError(500, "db_error", error.message);
+    addressDay = count ?? 0;
+  }
+
+  const decision = decideEmailBudget({
+    memberDay: memberDay.count ?? 0,
+    failedDay: ((attempts.data ?? []) as { attempts: number }[]).reduce((sum, r) => sum + (r.attempts ?? 0), 0),
+    addressDay,
+    globalHour: globalHour.count ?? 0,
+  });
+  if (!decision.allowed) {
+    if (decision.reason === "global_hour") {
+      console.error("[access] Globales Stundenlimit für E-Mail-Codes erreicht:", globalHour.count);
+      throw new ApiError(503, "mail_throttled", BUDGET_MESSAGES.global_hour, { retry_after_seconds: 3600 });
+    }
+    throw new ApiError(429, "too_many_codes", BUDGET_MESSAGES[decision.reason], { retry_after_seconds: 3600 });
+  }
+}
+
 /** POST /api/v1/auth/code */
 export async function requestAccessCodeCore(raw: unknown, now: Date = new Date()): Promise<CodeRequestResult> {
   const input = CodeRequestSchema.parse(raw);
@@ -112,6 +176,8 @@ export async function requestAccessCodeCore(raw: unknown, now: Date = new Date()
         : "Zu viele Codes in kurzer Zeit. Bitte versuch es später noch einmal oder frag eure Verwaltung nach einem Zugangscode.";
     throw new ApiError(429, "too_many_codes", message, { retry_after_seconds: decision.retry_after_seconds });
   }
+
+  await enforceEmailBudget(sb, member.id, email, now);
 
   const code = generateAccessCode();
   const { data: row, error: insertErr } = await sb

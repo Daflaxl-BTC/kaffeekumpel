@@ -62,7 +62,7 @@ export default async function TagPage({
 }) {
   const { code: rawCode } = await params;
   const { fehler } = await searchParams;
-  const code = parseTagCode(decodeURIComponent(rawCode));
+  const code = parseTagCode(safeDecode(rawCode));
   if (!code) return <UnknownTag />;
 
   const status = await getTagStatus(code);
@@ -167,4 +167,13 @@ export default async function TagPage({
       </section>
     </Shell>
   );
+}
+
+/** Kaputte Prozentzeichen in der Adresse führen zur Seite „unbekanntes Schild“ statt zu einem Fehler. */
+function safeDecode(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return "";
+  }
 }

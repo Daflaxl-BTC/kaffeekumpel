@@ -7,14 +7,16 @@
  * Ablauf:
  *   1) Zeitraum aus `period + ref` ableiten (Monat oder Jahr).
  *   2) Events + Mitglieder + Gruppe laden.
- *   3) Statistiken, Archetypen, Transfers berechnen.
+ *   3) Statistiken und Archetypen berechnen; die Überweisungen kommen aus den
+ *      echten Abrechnungen des Zeitraums (nicht neu gerechnet, sonst würde
+ *      Bezahltes ein zweites Mal gefordert).
  *   4) Tages-Serie aufbauen (lückenlos – auch Tage ohne Kaffee).
  *   5) QR als data:-URL erzeugen.
  */
 
 import QRCode from "qrcode";
 import { supabaseService } from "@/lib/supabase/server";
-import { computeSettlement } from "@/lib/settlement/calculate";
+import { loadEventsAfter } from "@/lib/api/events-load";
 import {
   buildPaypalMeLink,
   isValidPaypalHandle,
@@ -170,6 +172,78 @@ function median(values: number[]): number {
 }
 
 // ---------------------------------------------------------------------------
+// Überweisungen aus den echten Abrechnungen
+// ---------------------------------------------------------------------------
+
+/** Obergrenze geladener Buchungen je Rückblick (ein Jahr eines sehr großen Büros). */
+const RECAP_EVENT_CAP = 100_000;
+
+type SupabaseLike = ReturnType<typeof supabaseService>;
+
+/**
+ * Überweisungen aus allen Abrechnungen, die im Zeitraum abgeschlossen wurden,
+ * mit Stand: bezahlt oder offen. Einen PayPal-Link gibt es nur für Offenes.
+ * Bewusst keine Neuberechnung aus den Buchungen: Die wüsste nichts von
+ * Abrechnungen, Überträgen und Bezahltem und würde doppelt fordern.
+ */
+async function loadPeriodTransfers(
+  sb: SupabaseLike,
+  groupId: string,
+  from: Date,
+  to: Date,
+  members: Array<{ id: string; name: string; paypal_handle: string | null; active: boolean | null }>,
+  currency: RecapInput["group"]["currency"],
+): Promise<RecapTransfer[]> {
+  const { data: settlements, error } = await sb
+    .from("settlements")
+    .select("id, finalized_at")
+    .eq("group_id", groupId)
+    .gte("finalized_at", from.toISOString())
+    .lt("finalized_at", to.toISOString())
+    .order("finalized_at", { ascending: true });
+  if (error || !settlements || settlements.length === 0) return [];
+
+  const order = new Map(settlements.map((st, i) => [st.id as string, i]));
+  const { data: debts, error: dErr } = await sb
+    .from("debts")
+    .select("settlement_id, from_member_id, to_member_id, amount_cents, status, created_at")
+    .in("settlement_id", [...order.keys()]);
+  if (dErr || !debts) return [];
+
+  const byId = new Map(members.map((m) => [m.id, m]));
+  const nameOf = (id: string) => byId.get(id)?.name ?? "Ehemaliges Mitglied";
+
+  return (debts as Array<{
+    settlement_id: string;
+    from_member_id: string;
+    to_member_id: string;
+    amount_cents: number;
+    status: string;
+    created_at: string;
+  }>)
+    .sort(
+      (a, b) =>
+        (order.get(a.settlement_id) ?? 0) - (order.get(b.settlement_id) ?? 0) || b.amount_cents - a.amount_cents,
+    )
+    .map((d) => {
+      const paid = d.status === "paid";
+      const creditor = byId.get(d.to_member_id);
+      const handle = creditor && creditor.active !== false ? creditor.paypal_handle : null;
+      const paypal_url =
+        !paid && handle && isValidPaypalHandle(handle)
+          ? buildPaypalMeLink({ handle, amount_cents: d.amount_cents, currency })
+          : null;
+      return {
+        from_name: nameOf(d.from_member_id),
+        to_name: nameOf(d.to_member_id),
+        amount_cents: d.amount_cents,
+        paid,
+        paypal_url,
+      };
+    });
+}
+
+// ---------------------------------------------------------------------------
 // Haupt-Funktion
 // ---------------------------------------------------------------------------
 
@@ -189,25 +263,32 @@ export async function buildRecapInput(opts: BuildRecapOpts): Promise<RecapInput>
     .single();
   if (!group) throw new Error(`Gruppe mit Slug "${slug}" nicht gefunden`);
 
-  const [{ data: members }, { data: events }] = await Promise.all([
+  // Alle Mitglieder für die Namen (auch Ehemalige), aktive für die Karten.
+  // Buchungen seitenweise und ohne Stornos: Ein Jahr großer Kassen hat weit mehr als 1000 Zeilen.
+  const [{ data: members }, loaded] = await Promise.all([
     sb
       .from("members")
-      .select("id, name, paypal_handle, created_at")
+      .select("id, name, paypal_handle, created_at, active")
       .eq("group_id", group.id)
-      .eq("active", true)
       .order("created_at", { ascending: true }),
-    sb
-      .from("events")
-      // "*" statt Spaltenliste: reward_cents existiert erst nach der Relaunch-Migration.
-      .select("*")
-      .eq("group_id", group.id)
-      .gte("created_at", from.toISOString())
-      .lt("created_at", to.toISOString())
-      .order("created_at", { ascending: true }),
+    loadEventsAfter(
+      sb,
+      group.id,
+      new Date(from.getTime() - 1).toISOString(),
+      new Date(to.getTime() - 1).toISOString(),
+      RECAP_EVENT_CAP,
+    ),
   ]);
 
-  const memberList = members ?? [];
-  const eventList = events ?? [];
+  const allMembers = (members ?? []) as Array<{
+    id: string;
+    name: string;
+    paypal_handle: string | null;
+    created_at: string | null;
+    active: boolean | null;
+  }>;
+  const memberList = allMembers.filter((m) => m.active !== false);
+  const eventList = [...loaded.events].sort((a, b) => a.created_at.localeCompare(b.created_at));
 
   // Per-Mitglied: Tassen + Ausgaben
   const coffeesByMember = new Map<string, number>();
@@ -268,9 +349,9 @@ export async function buildRecapInput(opts: BuildRecapOpts): Promise<RecapInput>
     to,
   );
 
-  // Stats
-  const totalCoffees = coffeeValues.reduce((a, b) => a + b, 0);
-  const totalSpend = spendValues.reduce((a, b) => a + b, 0);
+  // Stats: Summen über alle Buchungen, auch die ehemaliger Mitglieder.
+  const totalCoffees = [...coffeesByMember.values()].reduce((a, b) => a + b, 0);
+  const totalSpend = [...spendByMember.values()].reduce((a, b) => a + b, 0);
   const avgPrice =
     totalCoffees > 0 ? Math.round(totalSpend / totalCoffees) : 0;
   const peakDay =
@@ -290,39 +371,8 @@ export async function buildRecapInput(opts: BuildRecapOpts): Promise<RecapInput>
       null,
     ) ?? null;
 
-  // Settlement (nur für den Zeitraum)
-  const memberNameById = new Map(memberList.map((m) => [m.id, m.name]));
-  const paypalById = new Map(memberList.map((m) => [m.id, m.paypal_handle]));
-  const { transfers } = computeSettlement(
-    eventList.map((e) => ({
-      member_id: e.member_id,
-      type: e.type,
-      cost_cents: e.cost_cents,
-      reward_cents: (e as { reward_cents?: number | null }).reward_cents ?? null,
-    })),
-    group.coffee_price_cents,
-    memberList.map((m) => m.id),
-  );
-
   const currency = (group.currency ?? "EUR") as RecapInput["group"]["currency"];
-
-  const recapTransfers: RecapTransfer[] = transfers.map((t) => {
-    const toHandle = paypalById.get(t.to_member_id);
-    const paypal_url =
-      toHandle && isValidPaypalHandle(toHandle)
-        ? buildPaypalMeLink({
-            handle: toHandle,
-            amount_cents: t.amount_cents,
-            currency,
-          })
-        : null;
-    return {
-      from_name: memberNameById.get(t.from_member_id) ?? "Ehemaliges Mitglied",
-      to_name: memberNameById.get(t.to_member_id) ?? "Ehemaliges Mitglied",
-      amount_cents: t.amount_cents,
-      paypal_url,
-    };
-  });
+  const recapTransfers = await loadPeriodTransfers(sb, group.id, from, to, allMembers, currency);
 
   // QR-Code als data URL
   const groupUrl = `${appUrl.replace(/\/+$/, "")}/g/${slug}`;

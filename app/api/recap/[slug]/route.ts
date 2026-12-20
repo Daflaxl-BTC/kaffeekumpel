@@ -31,7 +31,7 @@ import { isValidSlug } from "@/lib/slug";
 import { buildRecapInput } from "@/lib/recap/aggregate";
 import { defaultRecapRef, enrichRecapCached, isRecapRefAllowed } from "@/lib/recap/cache";
 import { renderRecapHtml } from "@/lib/recap/template";
-import { renderHtmlToPdf } from "@/lib/recap/pdf";
+import { PdfBusyError, renderHtmlToPdf } from "@/lib/recap/pdf";
 import { toPrintView } from "@/lib/recap/print-view";
 import type { RecapPeriod } from "@/lib/recap/types";
 
@@ -116,6 +116,12 @@ export async function GET(
   try {
     pdf = await renderHtmlToPdf(html);
   } catch (err) {
+    if (err instanceof PdfBusyError) {
+      return new NextResponse(err.message, {
+        status: 503,
+        headers: { "Content-Type": "text/plain; charset=utf-8", "Retry-After": "30" },
+      });
+    }
     console.error("[recap] PDF rendering failed", err);
     return new NextResponse(
       "Das PDF konnte auf dem Server nicht erzeugt werden. Die druckbare Ansicht funktioniert weiterhin: ?format=html",

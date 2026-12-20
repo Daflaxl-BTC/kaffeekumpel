@@ -18,6 +18,9 @@ import { berlinDay } from "@/lib/ai/model";
 import { enrichRecapWithClaude, enrichRecapWithFallbacks, recapModelAvailable } from "./generate";
 import type { RecapInput, RecapPeriod } from "./types";
 
+/** Höchstzahl Rückblicke mit Modelltexten je Tag, über alle Kassen zusammen. */
+export const RECAP_MODEL_RUNS_PER_DAY = 200;
+
 export interface RecapTexts {
   headline_title: string;
   fun_fact: string;
@@ -138,6 +141,19 @@ export async function enrichRecapCached(
       const texts = parseRecapTexts(data.payload);
       // "pending" oder "failed": heute kein zweiter Versuch.
       return texts ? applyRecapTexts(base, texts) : fallback();
+    }
+
+    // Tagesbudget über alle Kassen: Viele frisch angelegte Kassen dürfen die Modellkosten
+    // nicht treiben. Ist es aufgebraucht, gibt es heute die festen Textbausteine.
+    const { count: runsToday, error: countError } = await sb
+      .from("ai_cache")
+      .select("group_id", { count: "exact", head: true })
+      .like("kind", "recap:%")
+      .eq("day", day);
+    if (countError) return fallback();
+    if ((runsToday ?? 0) >= RECAP_MODEL_RUNS_PER_DAY) {
+      console.warn("[recap] Tagesbudget für Modellaufrufe erreicht:", runsToday);
+      return fallback();
     }
 
     // Noch kein Eintrag für heute: Zeile anlegen = Recht auf den einen Durchlauf.

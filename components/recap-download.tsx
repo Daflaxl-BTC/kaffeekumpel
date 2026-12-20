@@ -1,39 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { defaultRecapOption, isDecember, recapMonths, recapYears } from "@/lib/recap/options";
 
 type Period = "month" | "year";
 
 interface Props {
   slug: string;
-}
-
-const MONTH_LABELS_DE = [
-  "Januar", "Februar", "März", "April", "Mai", "Juni",
-  "Juli", "August", "September", "Oktober", "November", "Dezember",
-];
-
-/** Die letzten 12 abgeschlossenen Monate (ref + Label). */
-function recentMonths(): Array<{ ref: string; label: string }> {
-  const now = new Date();
-  const y = now.getUTCFullYear();
-  const m = now.getUTCMonth();
-  const out: Array<{ ref: string; label: string }> = [];
-  for (let i = 1; i <= 12; i++) {
-    const d = new Date(Date.UTC(y, m - i, 1));
-    const yy = d.getUTCFullYear();
-    const mm = d.getUTCMonth();
-    out.push({
-      ref: `${yy}-${String(mm + 1).padStart(2, "0")}`,
-      label: `${MONTH_LABELS_DE[mm]} ${yy}`,
-    });
-  }
-  return out;
-}
-
-function recentYears(): Array<{ ref: string; label: string }> {
-  const y = new Date().getUTCFullYear();
-  return [y - 1, y - 2, y - 3].map((yr) => ({ ref: String(yr), label: String(yr) }));
+  /** Gründung der Kasse (ISO). Davor gibt es keinen Rückblick. */
+  groupCreatedAt: string;
 }
 
 const toggleBase =
@@ -44,15 +19,15 @@ const toggleBase =
  * der Browser druckt sie oder sichert sie als PDF. Bewusst kein PDF vom
  * Server: Chromium startet auf Vercel nicht verlässlich.
  */
-export function RecapDownload({ slug }: Props) {
+export function RecapDownload({ slug, groupCreatedAt }: Props) {
   const [period, setPeriod] = useState<Period>("month");
-  const months = useMemo(recentMonths, []);
-  const years = useMemo(recentYears, []);
-  const [ref, setRef] = useState<string>(months[0]!.ref);
+  const months = useMemo(() => recapMonths(groupCreatedAt), [groupCreatedAt]);
+  const years = useMemo(() => recapYears(groupCreatedAt), [groupCreatedAt]);
+  const [ref, setRef] = useState<string>(defaultRecapOption(months).ref);
 
   function onPeriodChange(p: Period) {
     setPeriod(p);
-    setRef(p === "month" ? months[0]!.ref : years[0]!.ref);
+    setRef(p === "month" ? defaultRecapOption(months).ref : defaultRecapOption(years, isDecember()).ref);
   }
 
   const options = period === "month" ? months : years;
