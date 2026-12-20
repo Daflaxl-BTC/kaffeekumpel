@@ -13,6 +13,30 @@ const nextConfig: NextConfig = {
   // nach /tmp entpackt. Ohne diese Libs scheitert der Start mit
   // "libnss3.so: cannot open shared object file".
   serverExternalPackages: ["@sparticuz/chromium", "puppeteer-core"],
+  // Sicherheits-Header für alle Seiten. Die CSP schränkt bewusst keine Skripte
+  // ein (Next.js braucht Inline-Skripte), verbietet aber Einbetten in fremde
+  // Seiten, fremde <base>-Adressen, Plugins und Formulare an fremde Ziele.
+  // Kamera nur für den QR-Scanner beim Anmelden.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "X-Frame-Options", value: "DENY" },
+          {
+            key: "Permissions-Policy",
+            value: "camera=(self), microphone=(), geolocation=(), payment=(), usb=()",
+          },
+          {
+            key: "Content-Security-Policy",
+            value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'",
+          },
+        ],
+      },
+    ];
+  },
 };
 
 export default nextConfig;
