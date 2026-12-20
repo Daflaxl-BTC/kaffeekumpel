@@ -15,7 +15,13 @@
 
 import { supabaseService } from "@/lib/supabase/server";
 import { berlinDay } from "@/lib/ai/model";
-import { enrichRecapWithClaude, enrichRecapWithFallbacks, recapModelAvailable } from "./generate";
+import {
+  cleanModelLine,
+  completeSentence,
+  enrichRecapWithClaude,
+  enrichRecapWithFallbacks,
+  recapModelAvailable,
+} from "./generate";
 import type { RecapInput, RecapPeriod } from "./types";
 
 /** Höchstzahl Rückblicke mit Modelltexten je Tag, über alle Kassen zusammen. */
@@ -65,11 +71,13 @@ export function applyRecapTexts(base: RecapInput, texts: RecapTexts): RecapInput
   return {
     ...base,
     headline_title: texts.headline_title || fallback.headline_title,
-    fun_fact: texts.fun_fact || fallback.fun_fact,
-    members: fallback.members.map((m) => ({
-      ...m,
-      personal_comment: texts.comments[m.id] ?? m.personal_comment,
-    })),
+    // Auch Gespeichertes säubern: Ältere Einträge können noch Selbstkommentare des Modells tragen.
+    fun_fact: completeSentence(cleanModelLine(texts.fun_fact)) || fallback.fun_fact,
+    members: fallback.members.map((m) => {
+      const stored = texts.comments[m.id];
+      const cleaned = stored ? completeSentence(cleanModelLine(stored)) : "";
+      return { ...m, personal_comment: cleaned || m.personal_comment };
+    }),
   };
 }
 

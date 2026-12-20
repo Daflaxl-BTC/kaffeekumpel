@@ -189,3 +189,21 @@ describe("Rückblick: Abrechnungen statt Neuberechnung", () => {
     expect(html).toContain("In diesem Zeitraum wurde nicht abgerechnet.");
   });
 });
+
+describe("Rückblick: Modelltexte säubern", () => {
+  it("wirft Selbstkommentare und zweite Zeilen weg", async () => {
+    const { cleanModelLine } = await import("@/lib/recap/generate");
+    expect(
+      cleanModelLine(
+        "{{NAME}}, eine Tasse im ersten Monat, genau der Gruppenschnitt. Hinweis: Der Satz ist mit 152 Zeichen ausreichend kurz",
+      ),
+    ).toBe("{{NAME}}, eine Tasse im ersten Monat, genau der Gruppenschnitt.");
+    expect(cleanModelLine("Erste Zeile.\nAnmerkung: zweite Zeile")).toBe("Erste Zeile.");
+  });
+  it("kürzt abgeschnittene Sätze auf den letzten vollständigen", async () => {
+    const { completeSentence } = await import("@/lib/recap/generate");
+    expect(completeSentence("Zehn Tassen. Und dann kam der")).toBe("Zehn Tassen.");
+    expect(completeSentence("Ganz ohne Ende")).toBe("");
+    expect(completeSentence("Alles gut.")).toBe("Alles gut.");
+  });
+});

@@ -51,18 +51,39 @@ function getClient(): Anthropic | null {
 function extractText(response: Anthropic.Message): string {
   for (const block of response.content) {
     if (block.type === "text") {
-      return block.text
-        .trim()
-        .replace(/^["'`]+|["'`]+$/g, "")
-        .replace(/\s+/g, " ")
-        // Gedankenstriche zwischen Satzteilen werden zum Komma; Bereiche wie "1–2" bleiben lesbar.
-        .replace(/\s[–—]\s/g, ", ")
-        .replace(/(\d)[–—](\d)/g, "$1 bis $2")
-        .replace(/[–—]/g, "-")
-        .trim();
+      return cleanModelLine(block.text);
     }
   }
   return "";
+}
+
+/**
+ * Nur die erste Zeile zählt, und Selbstkommentare des Modells fliegen raus
+ * („Hinweis: Der Satz hat 152 Zeichen …“). Sonst landen sie im Rückblick.
+ */
+export function cleanModelLine(raw: string): string {
+  const firstLine = raw.split(/\r?\n/).map((l) => l.trim()).find((l) => l.length > 0) ?? "";
+  const withoutMeta = firstLine.split(/\s*\(?\b(?:Hinweis|Anmerkung|Notiz|Note|Erklärung)\s*:/i)[0] ?? "";
+  return withoutMeta
+    .trim()
+    .replace(/^["'`]+|["'`]+$/g, "")
+    .replace(/\s+/g, " ")
+    // Gedankenstriche zwischen Satzteilen werden zum Komma; Bereiche wie "1–2" bleiben lesbar.
+    .replace(/\s[–—]\s/g, ", ")
+    .replace(/(\d)[–—](\d)/g, "$1 bis $2")
+    .replace(/[–—]/g, "-")
+    .trim();
+}
+
+/**
+ * Ein abgeschnittener Satz (Token-Grenze) wird auf den letzten vollständigen
+ * gekürzt. Ohne vollständigen Satz bleibt nichts, dann greift der Textbaustein.
+ */
+export function completeSentence(text: string): string {
+  const t = text.trim();
+  if (/[.!?…]$/.test(t)) return t;
+  const lastEnd = Math.max(t.lastIndexOf(". "), t.lastIndexOf("! "), t.lastIndexOf("? "));
+  return lastEnd > 0 ? t.slice(0, lastEnd + 1) : "";
 }
 
 interface CallArgs {
@@ -167,10 +188,8 @@ export async function enrichRecapWithClaude(input: RecapInput): Promise<RecapInp
     titleResult.status === "fulfilled" && titleResult.value
       ? titleResult.value
       : fallbackTitle(input);
-  const fun_fact =
-    funFactResult.status === "fulfilled" && funFactResult.value
-      ? funFactResult.value
-      : fallbackFunFact(input);
+  const funFactText = funFactResult.status === "fulfilled" ? completeSentence(funFactResult.value) : "";
+  const fun_fact = funFactText || fallbackFunFact(input);
 
   // Persönliche Kommentare – parallel für alle Mitglieder
   const activeDrinkers = input.members.filter((m) => m.coffees > 0);
@@ -205,10 +224,8 @@ export async function enrichRecapWithClaude(input: RecapInput): Promise<RecapInp
 
   const enrichedMembers: RecapMember[] = input.members.map((m, i) => {
     const res = memberResults[i];
-    const text =
-      res.status === "fulfilled" && res.value
-        ? insertMemberName(res.value, m.name)
-        : fallbackMemberComment(m);
+    const sentence = res.status === "fulfilled" && res.value ? completeSentence(res.value) : "";
+    const text = sentence ? insertMemberName(sentence, m.name) : fallbackMemberComment(m);
     return { ...m, personal_comment: text };
   });
 
