@@ -3,7 +3,7 @@ import { Toaster } from "sonner";
 import { MomentHost } from "@/components/moments";
 import { Analytics } from "@vercel/analytics/next";
 import { vercelAnalyticsEnabled } from "@/lib/hosting";
-import { SITE_URL, siteUrl } from "@/lib/site";
+import { APP_STORE_ID, SITE_URL, siteUrl } from "@/lib/site";
 // Schriften liegen im eigenen Bundle (fontsource), kein Abruf bei Google.
 import "@fontsource-variable/fraunces/full.css";
 import "@fontsource-variable/instrument-sans/wght.css";
@@ -66,6 +66,8 @@ export const metadata: Metadata = {
     images: ["/og.png"],
   },
   formatDetection: { telephone: false },
+  // Smart App Banner in Safari auf dem iPhone: „Öffnen“ oder „Laden“.
+  itunes: { appId: APP_STORE_ID },
 };
 
 export const viewport: Viewport = {

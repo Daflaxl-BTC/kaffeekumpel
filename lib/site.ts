@@ -18,3 +18,7 @@ export function siteUrl(env: Record<string, string | undefined> = process.env): 
   const v = env.NEXT_PUBLIC_APP_URL?.trim();
   return v && /^https?:\/\//.test(v) ? v.replace(/\/+$/, "") : SITE_URL;
 }
+
+/** Kaffeekumpel im App Store (Apple-ID der App, öffentlich). */
+export const APP_STORE_ID = "6790180388";
+export const APP_STORE_URL = `https://apps.apple.com/de/app/kaffeekumpel/id${APP_STORE_ID}`;
