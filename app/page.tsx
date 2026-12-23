@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { hostingProvider } from "@/lib/hosting";
-import { siteUrl } from "@/lib/site";
+import { APP_STORE_URL, siteUrl } from "@/lib/site";
 import { buttonClasses } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { SectionHeading } from "@/components/ui/section-heading";
@@ -42,7 +42,8 @@ function jsonLd(): string {
     name: "Kaffeekumpel",
     url: base,
     applicationCategory: "BusinessApplication",
-    operatingSystem: "Web",
+    operatingSystem: "Web, iOS",
+    sameAs: [APP_STORE_URL],
     inLanguage: "de",
     description:
       "Digitale Kaffeekasse für Büros und WGs: ein Tipp je Kaffee, faire Abrechnung per PayPal-Link, Putzbörse für die Maschine. Ohne Konto.",
@@ -322,19 +323,28 @@ export default function LandingPage() {
 
         {/* App-Hinweis */}
         <section className={`${WRAP} pt-16 sm:pt-28`}>
-          <SectionHeading title="Kaffeekumpel aufs Handy legen" lead="Kaffeekumpel läuft in jedem Browser. Wer mag, legt es wie eine App auf den Startbildschirm." />
+          <SectionHeading
+            title="Kaffeekumpel aufs Handy legen"
+            lead="Fürs iPhone gibt es die App, auf Android legst du Kaffeekumpel als Web-App auf den Startbildschirm. Beides greift auf dieselben Kassen zu."
+          />
           <div className="mt-10 grid gap-6 md:grid-cols-2">
             <div className="rounded-4xl bg-papier p-6 shadow-warm sm:p-8">
-              <Badge tone="holz">Bald im App Store</Badge>
+              <Badge tone="salbei">Jetzt im App Store</Badge>
               <h3 className="kk-h3 mt-4 text-espresso">iPhone</h3>
               <p className="mt-2 leading-relaxed text-roest">
-                Die iPhone-App ist in Arbeit. Bis sie da ist: Kaffeekumpel in Safari öffnen, auf „Teilen“ tippen und „Zum Home-Bildschirm“
-                wählen.
+                Die App ist kostenlos. Kürzel eingeben oder den QR-Code an der Maschine scannen, schon bist du in deiner Kasse.
               </p>
+              <a
+                href={APP_STORE_URL}
+                className={buttonClasses({ variant: "primary", size: "lg", className: "mt-6" })}
+                rel="noopener"
+              >
+                Im App Store laden
+              </a>
             </div>
             <div className="rounded-4xl bg-papier p-6 shadow-warm sm:p-8">
-              <Badge tone="salbei">Geht schon heute</Badge>
-              <h3 className="kk-h3 mt-4 text-espresso">Android: als Web-App auf den Startbildschirm legen</h3>
+              <Badge tone="holz">Als Web-App</Badge>
+              <h3 className="kk-h3 mt-4 text-espresso">Android</h3>
               <ol className="mt-3 list-decimal space-y-1.5 pl-5 leading-relaxed text-roest marker:font-semibold marker:text-nuss">
                 <li>Kaffeekumpel in Chrome öffnen.</li>
                 <li>Oben rechts auf das Menü mit den drei Punkten tippen.</li>
