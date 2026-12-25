@@ -6,7 +6,8 @@
  * 32^8 ≈ 1,1 Billionen Möglichkeiten: nicht erratbar, trotzdem abtippbar.
  */
 
-import { SITE_URL } from "@/lib/site";
+// Relativ statt "@/": scripts/tags/generate.ts lädt diese Datei ohne den Alias aus tsconfig.
+import { SITE_URL } from "./site";
 
 export const TAG_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 export const TAG_CODE_LENGTH = 8;
