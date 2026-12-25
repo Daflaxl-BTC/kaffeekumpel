@@ -7,6 +7,7 @@
  * geteilt von Website und App-Schnittstelle.
  *
  *   - Kaffees anderer: fehlen im Verlauf, in der Live-Anzeige und im Live-Kanal.
+ *   - Kaffeerunden: bleiben, mit Name und Uhrzeit. Wer ruft, will gehört werden.
  *   - Einkäufe, Putzen, Nachfüllen anderer: nur mit Datum, ohne Uhrzeit.
  *   - Stände und Überweisungen anderer: nur für die Verwaltung.
  *   - Rangliste, übliche Kaffeezeit kleiner Kassen, Sprachmodell: aus.

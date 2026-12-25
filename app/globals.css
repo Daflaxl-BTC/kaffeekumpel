@@ -28,6 +28,8 @@ html {
 
 html,
 body {
+  /* Lange Namen ohne Leerzeichen (Kassen, Mitglieder) brechen um, statt die Seite zu verbreitern. */
+  overflow-wrap: break-word;
   @apply bg-crema text-espresso;
 }
 

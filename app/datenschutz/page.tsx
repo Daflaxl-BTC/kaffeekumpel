@@ -52,7 +52,7 @@ export default function DatenschutzPage() {
     <>
     <SiteHeader current="recht" />
     <main className="px-5 pt-10 sm:px-8 sm:pt-16 max-w-2xl mx-auto text-espresso [&_a]:underline-offset-4 [&_code]:rounded [&_code]:bg-hafer [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-[0.9em]">
-      <h1 className="kk-h2 mb-2">Datenschutzerklärung</h1>
+      <h1 className="kk-h2 mb-2">Datenschutz&shy;erklärung</h1>
       <p className="text-sm text-roest mb-8">
         Stand: {hosting.stand}. Abschnitt {nr(8)} sowie Abschnitte {nr(10)} bis {nr(12)} ergänzt am 13. Dezember 2026, Abschnitt 2 um die Anmeldung per Code und Abschnitt {nr(10)} um das Amazon EU-Partnerprogramm ergänzt am 19. Dezember 2026, Abschnitte {nr(6)} und {nr(8)} um Jahresrückblick, Storno und Missbrauchsschutz ergänzt am 20. Dezember 2026, Abschnitt 3 (Cookies) und die Angaben zu Amazon-Links in der App in Abschnitt {nr(10)} aktualisiert am 25. Dezember 2026, Büro-Modus, Protokoll und Datenexport in den Abschnitten 2, {nr(6)}, {nr(8)}, {nr(9)} und {nr(11)} ergänzt am 25. Dezember 2026.
       </p>
@@ -102,7 +102,7 @@ export default function DatenschutzPage() {
           <p>
             Die Verwaltung kann den Büro-Modus einschalten. Dann sehen Mitglieder nicht, wann oder wie viel andere
             trinken; Einkäufe und Putzdienste anderer erscheinen ohne Uhrzeit, und die Stände aller sieht nur die
-            Verwaltung. Gespeichert werden die Zeitpunkte weiterhin, weil die Abrechnung sie braucht.
+            Verwaltung. Wer eine Kaffeerunde ausruft, erscheint dagegen bei allen mit Name und Uhrzeit. Gespeichert werden die Zeitpunkte weiterhin, weil die Abrechnung sie braucht.
           </p>
           <p>
             Als bereits vorhandenes Mitglied meldet ihr euch auf einem neuen Gerät mit einem

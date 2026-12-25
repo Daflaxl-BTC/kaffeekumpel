@@ -41,6 +41,7 @@ export function OfficeSettings({ slug, officeMode, openJoin }: Props) {
       </p>
       <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-espresso">
         <li>Kaffees anderer erscheinen weder im Verlauf noch in einer Live-Anzeige.</li>
+        <li>Die Kaffeerunde bleibt: Wer die anderen ruft, erscheint sofort bei allen, mit Name und Uhrzeit.</li>
         <li>Einkäufe und Putzdienste anderer stehen nur mit Datum da, ohne Uhrzeit.</li>
         <li>Die Stände anderer sieht nur die Verwaltung, sie braucht sie für die Abrechnung.</li>
         <li>Keine Rangliste, und der Rückblick zeigt nur Summen und die eigene Karte.</li>

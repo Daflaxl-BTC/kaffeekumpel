@@ -11,7 +11,7 @@ alter table public.groups
   add column if not exists joins_open boolean not null default true;
 
 comment on column public.groups.office_mode is
-  'Büro-Modus: Niemand sieht, wann oder wie viel andere trinken. Keine Live-Anzeige, kein Sprachmodell.';
+  'Büro-Modus: Niemand sieht, wann oder wie viel andere trinken. Der Live-Kanal meldet nur Kaffeerunden, kein Sprachmodell.';
 comment on column public.groups.joins_open is
   'false: Neue Mitglieder legt nur die Verwaltung an. Das Kürzel allein genügt nicht zum Beitritt.';
 
@@ -51,15 +51,16 @@ comment on table public.audit_log is
 -- 4) Live-Kanal auch in der Datenbank an den Büro-Modus binden ------------------
 -- Der Live-Kanal liest public.events mit einem Token, das eine Stunde gilt. Bisher
 -- prüfte die Regel nur, zu welcher Kasse das Token gehört. Jetzt zählt der Zustand in
--- diesem Moment: Büro-Modus aus und Mitglied noch dabei. Schaltet die Verwaltung um
--- oder entfernt jemanden, endet die Übertragung sofort statt erst nach einer Stunde.
+-- diesem Moment: Wer nicht mehr dabei ist, bekommt sofort nichts mehr, nicht erst nach
+-- einer Stunde. Im Büro-Modus kommen nur ausgerufene Kaffeerunden an: Wer ruft, will
+-- gehört werden. Kaffees, Einkäufe und Putzdienste anderer bleiben in der Datenbank.
 --
 -- Die Funktion liegt in einem eigenen Schema, das die Datenschnittstelle nicht anbietet.
 create schema if not exists private;
 revoke all on schema private from public;
 grant usage on schema private to authenticated, service_role;
 
-create or replace function private.live_allowed(p_group_id uuid, p_member_id text)
+create or replace function private.live_allowed(p_group_id uuid, p_member_id text, p_event_type text)
 returns boolean
 language sql
 stable
@@ -71,13 +72,13 @@ as $$
       from public.groups g
       join public.members m on m.group_id = g.id
      where g.id = p_group_id
-       and g.office_mode = false
+       and (g.office_mode = false or p_event_type = 'round')
        and m.active
        and m.id::text = p_member_id
   );
 $$;
-revoke all on function private.live_allowed(uuid, text) from public, anon;
-grant execute on function private.live_allowed(uuid, text) to authenticated, service_role;
+revoke all on function private.live_allowed(uuid, text, text) from public, anon;
+grant execute on function private.live_allowed(uuid, text, text) to authenticated, service_role;
 
 drop policy if exists "events scoped by jwt group_ids" on public.events;
 create policy "events scoped by jwt group_ids"
@@ -95,5 +96,5 @@ create policy "events scoped by jwt group_ids"
         )
       )
     )
-    and private.live_allowed(group_id, (select auth.jwt()) ->> 'sub')
+    and private.live_allowed(group_id, (select auth.jwt()) ->> 'sub', type::text)
   );

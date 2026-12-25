@@ -6,8 +6,6 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 interface Options {
   slug: string;
   groupId: string;
-  /** false: kein Live-Kanal (Büro-Modus). Die Ansicht lädt dann im Minutentakt nach. */
-  enabled?: boolean;
   onInsert: (row: Record<string, unknown>) => void;
 }
 
@@ -36,18 +34,16 @@ async function fetchRealtimeToken(slug: string): Promise<string | null> {
  * /api/realtime-token und setzt es via `realtime.setAuth()`. Ohne Token sieht
  * die Policy keine group_ids und das Abo bleibt leer.
  *
+ * Im Büro-Modus lässt dieselbe Policy nur ausgerufene Kaffeerunden durch.
+ *
  * Voraussetzung: Realtime für public.events ist in der Publication.
  */
-export function useRealtimeEvents({ slug, groupId, enabled = true, onInsert }: Options) {
+export function useRealtimeEvents({ slug, groupId, onInsert }: Options) {
   const [connected, setConnected] = useState(false);
   const onInsertRef = useRef(onInsert);
   onInsertRef.current = onInsert;
 
   useEffect(() => {
-    if (!enabled) {
-      setConnected(false);
-      return;
-    }
     const client = supabaseBrowser();
     let cancelled = false;
     let channel: ReturnType<typeof client.channel> | null = null;
@@ -95,7 +91,7 @@ export function useRealtimeEvents({ slug, groupId, enabled = true, onInsert }: O
       if (refreshTimer) clearInterval(refreshTimer);
       if (channel) client.removeChannel(channel);
     };
-  }, [slug, groupId, enabled]);
+  }, [slug, groupId]);
 
   return { connected };
 }

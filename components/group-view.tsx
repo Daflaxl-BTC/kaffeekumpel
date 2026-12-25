@@ -93,7 +93,7 @@ export function GroupView({
           {tap && <TapHero slug={slug} coffeePriceCents={group.coffee_price_cents} currency={group.currency} />}
 
           <section aria-label="Eintragen" className="rounded-4xl bg-papier p-5 shadow-warm sm:p-6">
-            <div className="flex items-end justify-between gap-4">
+            <div className="flex flex-wrap items-end justify-between gap-x-4">
               <p>
                 <span className="block text-sm text-roest">{balanceLabel}</span>
                 <span

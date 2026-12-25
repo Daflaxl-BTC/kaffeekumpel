@@ -66,12 +66,9 @@ export async function GET(req: NextRequest) {
   }
   // Wer die Kasse verlassen hat, bekommt keinen Zugang mehr zum Live-Kanal.
   try {
-    const { group } = await loadMemberContext(session);
-    // Über den Live-Kanal käme jeder Kaffee mit Person und Uhrzeit beim Browser an. Im
-    // Büro-Modus gibt es ihn deshalb nicht; die Ansicht lädt dann einmal je Minute nach.
-    if (group.office_mode === true) {
-      return NextResponse.json({ error: "office_mode" }, { status: 403 });
-    }
+    // Was über den Kanal ankommt, entscheidet die Leseregel der Datenbank bei jeder Buchung
+    // neu (private.live_allowed). Im Büro-Modus sind das nur ausgerufene Kaffeerunden.
+    await loadMemberContext(session);
   } catch (err) {
     if (err instanceof ApiError && (err.status === 401 || err.status === 404)) {
       return NextResponse.json({ error: "unauthenticated" }, { status: 401 });

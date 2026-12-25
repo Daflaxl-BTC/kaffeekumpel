@@ -73,6 +73,7 @@ tests/                  # Vitest-Tests für Business-Logik
 - **Kein `any`**, TypeScript strict ist aktiviert.
 - **Büro-Modus** (`groups.office_mode`): Was andere betrifft, filtert der Server in `lib/office-mode.ts`,
   nie die Oberfläche. Jede neue Abfrage oder Ansicht mit Buchungen anderer muss dort durch.
+  Die Kaffeerunde bleibt in jedem Modus sichtbar und kommt sofort an (Live-Kanal, `private.live_allowed`).
 - **Anmeldung prüfen:** Serverwege laden das Mitglied über `loadMe` / `loadMemberContext` / `assertActiveMember`.
   Die prüfen auch `session_version` („Geräte abmelden“). Der Session allein nie vertrauen.
 - **Verwaltungsaktionen** schreiben mit `logAudit` ins Protokoll, ohne Namen und ohne Freitext.

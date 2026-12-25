@@ -50,13 +50,14 @@ export function LiveBanner({ slug, live, meId, serverNow, officeMode = false }: 
   const roundByMe = round?.called_by.member_id === meId;
 
   // Ruft jemand anderes gerade eben zur Runde, kommt der Alarm auch hier an (kleiner, ohne Ton).
+  // Zwei Minuten: Sperrt ein Firmennetz den Live-Kanal, lädt die Ansicht erst nach einer Minute nach.
   const seenRound = useRef<string | null>(null);
   const roundAt = round?.at ?? null;
   const callerName = round?.called_by.name ?? null;
   useEffect(() => {
     if (!roundAt || seenRound.current === roundAt) return;
     seenRound.current = roundAt;
-    if (!roundByMe && callerName && Date.now() - Date.parse(roundAt) < 45_000) {
+    if (!roundByMe && callerName && Date.now() - Date.parse(roundAt) < 120_000) {
       showMoment("round", { quiet: true, title: "Kaffee-Alarm!", sub: `${callerName} ruft zum Kaffee. Kommst du?` });
     }
   }, [roundAt, roundByMe, callerName]);

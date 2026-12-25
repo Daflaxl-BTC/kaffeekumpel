@@ -67,6 +67,10 @@ export default function UnternehmenPage() {
               <strong>Kaffees anderer verlassen den Server nicht.</strong> Sie fehlen im Verlauf, in der Live-Anzeige und
               in der App.
             </li>
+            <li>
+              Die Kaffeerunde bleibt. Wer die Kollegen zur Pause ruft, tut das von sich aus, und der Ruf kommt sofort bei
+              allen an.
+            </li>
             <li>Einkäufe und Putzdienste anderer erscheinen nur mit Datum, ohne Uhrzeit.</li>
             <li>Die Stände aller sieht nur die Verwaltung. Sie braucht sie, um abzurechnen.</li>
             <li>Es gibt keine Rangliste. Der Rückblick zeigt Summen der Kasse und die eigene Karte.</li>
@@ -112,7 +116,8 @@ export default function UnternehmenPage() {
             <li>
               <strong>Datenbank:</strong> Zugriffe laufen über unseren Server, der Mitgliedschaft und Rolle bei jeder
               Anfrage prüft. Direkt mit der Datenbank spricht der Browser nur über den Live-Kanal, und der liefert
-              ausschließlich neue Buchungen der eigenen Kasse. Im Büro-Modus gibt es auch ihn nicht.
+              ausschließlich neue Buchungen der eigenen Kasse. Im Büro-Modus sind das nur ausgerufene
+              Kaffeerunden.
             </li>
             <li>
               <strong>Übertragung:</strong> ausschließlich verschlüsselt (HTTPS mit HSTS). Die Seiten laden keine fremden

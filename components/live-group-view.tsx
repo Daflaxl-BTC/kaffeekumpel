@@ -8,7 +8,7 @@ interface Props {
   slug: string;
   groupId: string;
   initialEvents: { id: string }[];
-  /** Büro-Modus: kein Live-Kanal. */
+  /** Büro-Modus: Über den Live-Kanal kommen nur Kaffeerunden, alles andere lädt minütlich nach. */
   officeMode?: boolean;
   children: React.ReactNode;
 }
@@ -24,7 +24,6 @@ export function LiveGroupView({ slug, groupId, officeMode = false, children }: P
   const { connected } = useRealtimeEvents({
     slug,
     groupId,
-    enabled: !officeMode,
     onInsert: () => router.refresh(),
   });
 
@@ -51,10 +50,10 @@ export function LiveGroupView({ slug, groupId, officeMode = false, children }: P
         role="status"
       >
         <span
-          className={`h-2 w-2 rounded-full ${connected ? "bg-salbei" : "bg-holz-400"}`}
+          className={`h-2 w-2 rounded-full ${connected && !officeMode ? "bg-salbei" : "bg-holz-400"}`}
           aria-hidden="true"
         />
-        <span>{connected ? "Live" : "Minütlich aktuell"}</span>
+        <span>{connected && !officeMode ? "Live" : "Minütlich aktuell"}</span>
         <span className="kk-tabular tracking-wider text-espresso">{slug}</span>
       </div>
       {children}

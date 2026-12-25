@@ -9,7 +9,7 @@
 |-----|--------|----------|
 | F1 | Anmeldungen ließen sich nicht zurückrufen. Ein verlorenes Handy blieb bis zu 400 Tage angemeldet. | `members.session_version` steckt in jedem Token; der Server vergleicht bei jedem Zugriff. Abmelden durch das Mitglied oder die Verwaltung. |
 | F2 | Das Token des Live-Kanals galt eine Stunde weiter, auch nach dem Entfernen eines Mitglieds. | Die Leseregel auf `events` prüft den Zustand im Moment des Lesens (`private.live_allowed`). |
-| F3 | Jedes Mitglied sah, wer wann Kaffee trinkt. Im Betrieb ist das ein Thema für den Betriebsrat (§ 87 Abs. 1 Nr. 6 BetrVG). | Büro-Modus, gefiltert auf dem Server (`lib/office-mode.ts`). |
+| F3 | Jedes Mitglied sah, wer wann Kaffee trinkt. Im Betrieb ist das ein Thema für den Betriebsrat (§ 87 Abs. 1 Nr. 6 BetrVG). | Büro-Modus, gefiltert auf dem Server (`lib/office-mode.ts`). Über den Live-Kanal kommen dann nur ausgerufene Kaffeerunden (`private.live_allowed`). |
 | F4 | Wer den QR-Code fotografiert, konnte jederzeit beitreten. | Beitritt lässt sich schließen; die Verwaltung legt Mitglieder an. Dazu höchstens 60 neue Mitglieder je Kasse und Stunde. |
 | F5 | Änderungen der Verwaltung waren nicht nachvollziehbar. | `audit_log`, für alle Mitglieder lesbar, zwölf Monate. |
 | F6 | Die Schnittstelle las beliebig große Anfragen, bevor sie die Anmeldung prüfte. | Grenze 32 KB (`readJson`), gemessen am tatsächlichen Körper. |
