@@ -14,13 +14,15 @@ interface Props {
   live: LiveState;
   meId: string;
   serverNow: string;
+  /** Büro-Modus: Es gibt keine Anzeige, wer an der Maschine steht. */
+  officeMode?: boolean;
 }
 
 /**
  * Live-Kaffeerunde: wer gerade an der Maschine steht, ob jemand zur Runde
  * gerufen hat, und der Knopf "Kaffeerunde ausrufen".
  */
-export function LiveBanner({ slug, live, meId, serverNow }: Props) {
+export function LiveBanner({ slug, live, meId, serverNow, officeMode = false }: Props) {
   const now = useNow(serverNow, 20_000);
   const [pending, startTransition] = useTransition();
 
@@ -48,13 +50,14 @@ export function LiveBanner({ slug, live, meId, serverNow }: Props) {
   const roundByMe = round?.called_by.member_id === meId;
 
   // Ruft jemand anderes gerade eben zur Runde, kommt der Alarm auch hier an (kleiner, ohne Ton).
+  // Zwei Minuten: Sperrt ein Firmennetz den Live-Kanal, lädt die Ansicht erst nach einer Minute nach.
   const seenRound = useRef<string | null>(null);
   const roundAt = round?.at ?? null;
   const callerName = round?.called_by.name ?? null;
   useEffect(() => {
     if (!roundAt || seenRound.current === roundAt) return;
     seenRound.current = roundAt;
-    if (!roundByMe && callerName && Date.now() - Date.parse(roundAt) < 45_000) {
+    if (!roundByMe && callerName && Date.now() - Date.parse(roundAt) < 120_000) {
       showMoment("round", { quiet: true, title: "Kaffee-Alarm!", sub: `${callerName} ruft zum Kaffee. Kommst du?` });
     }
   }, [roundAt, roundByMe, callerName]);
@@ -83,7 +86,9 @@ export function LiveBanner({ slug, live, meId, serverNow }: Props) {
         )}
         {sentence && <p className={round ? "mt-1 text-[0.9375rem] text-holz-200" : "font-display text-xl font-semibold leading-snug"}>{sentence}</p>}
         {!round && !sentence && (
-          <p className="text-[0.9375rem] leading-relaxed text-roest">Gerade ist niemand an der Maschine. Lust auf eine gemeinsame Pause?</p>
+          <p className="text-[0.9375rem] leading-relaxed text-roest">
+            {officeMode ? "Lust auf eine gemeinsame Pause? Ruf die anderen dazu." : "Gerade ist niemand an der Maschine. Lust auf eine gemeinsame Pause?"}
+          </p>
         )}
       </div>
       {!roundByMe && (

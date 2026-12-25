@@ -11,7 +11,9 @@ interface Props {
   members: { id: string; name: string }[];
   /** true: nach dem Beitritt mit ?tap=1 zur Kasse (Einstieg über das Schild). */
   tap?: boolean;
-  /** Aus dem Link in der E-Mail: Mitglied und Code sind schon bekannt. */
+  /** false: Neue Mitglieder legt nur die Verwaltung an; der Punkt „Ich bin neu“ entfällt. */
+  joinsOpen?: boolean;
+  /** Aus dem persönlichen Link (E-Mail oder Verwaltung): Mitglied und Code sind schon bekannt. */
   initialMemberId?: string;
   initialCode?: string;
 }
@@ -20,12 +22,12 @@ const RESEND_SECONDS = 30;
 const fieldClass =
   "w-full rounded-xl bg-crema shadow-[inset_0_1px_2px_rgba(91,58,30,0.18),inset_0_0_0_1px_rgba(166,124,82,0.22)] px-3 py-2 disabled:opacity-50";
 
-export function JoinForm({ slug, members, tap = false, initialMemberId, initialCode }: Props) {
+export function JoinForm({ slug, members, tap = false, joinsOpen = true, initialMemberId, initialCode }: Props) {
   const router = useRouter();
   const linked = members.find((m) => m.id === initialMemberId);
   // Wer den QR-Code scannt, ist meist zum ersten Mal da. Früher war die erste Person der Liste
   // vorausgewählt: Neue tippten auf „Weiter“ und lösten für eine Kollegin einen Anmeldecode aus.
-  const [mode, setMode] = useState<"existing" | "new">(linked ? "existing" : "new");
+  const [mode, setMode] = useState<"existing" | "new">(linked || !joinsOpen ? "existing" : "new");
   const [selectedId, setSelectedId] = useState<string>(linked?.id ?? "");
   const [newName, setNewName] = useState("");
   const [pending, startTransition] = useTransition();
@@ -34,9 +36,9 @@ export function JoinForm({ slug, members, tap = false, initialMemberId, initialC
   const [step, setStep] = useState<"choose" | "code">(linked && initialCode ? "code" : "choose");
   const [code, setCode] = useState(linked && initialCode ? initialCode : "");
   const [hint, setHint] = useState<string>(
-    linked && initialCode ? "Dein Code aus der E-Mail ist schon eingetragen." : "",
+    linked && initialCode ? "Dein Code ist schon eingetragen. Tipp auf „Anmelden“." : "",
   );
-  const [mailSent, setMailSent] = useState<boolean>(Boolean(linked && initialCode));
+  const [mailSent, setMailSent] = useState<boolean>(false);
   const [wait, setWait] = useState(0);
 
   useEffect(() => {
@@ -172,6 +174,13 @@ export function JoinForm({ slug, members, tap = false, initialMemberId, initialC
       onSubmit={submit}
       className="space-y-5 bg-papier rounded-3xl p-6 shadow-warm"
     >
+      {!joinsOpen && (
+        <p className="rounded-2xl bg-crema p-4 text-sm text-espresso">
+          Diese Kasse nimmt neue Mitglieder nur über die Verwaltung auf. Bitte sie, dich anzulegen; du bekommst dann
+          einen persönlichen Link.
+        </p>
+      )}
+      {joinsOpen && (
       <label className="flex items-start gap-3 cursor-pointer">
         <input
           type="radio"
@@ -200,6 +209,7 @@ export function JoinForm({ slug, members, tap = false, initialMemberId, initialC
           />
         </div>
       </label>
+      )}
 
       {members.length > 0 && (
         <>

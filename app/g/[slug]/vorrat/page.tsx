@@ -72,6 +72,7 @@ export default async function VorratPage({ params }: { params: Promise<{ slug: s
     state = await loadGroupState(session, { now });
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) notFound();
+    if (err instanceof ApiError && err.status === 401) redirect(`/g/${slug}/join`);
     throw err;
   }
   const { group, tasks, me } = state.snapshot;

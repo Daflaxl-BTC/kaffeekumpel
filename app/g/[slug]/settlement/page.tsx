@@ -3,7 +3,8 @@ import Link from "next/link";
 import { readSessionCookie } from "@/lib/auth/session";
 import { ApiError } from "@/lib/api/http";
 import { assertActiveMember } from "@/lib/api/context";
-import { loadCurrentPeriod, loadOpenDebts, presentPeriod } from "@/lib/api/settlement";
+import { loadCurrentPeriod, loadOpenDebts, presentPeriodFor } from "@/lib/api/settlement";
+import { loadPastSettlements } from "@/lib/api/past-settlements";
 import { formatEuro } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -39,10 +40,15 @@ export default async function SettlementPage({
   }
   const { group, coveredFrom, allMembers, memberList } = period;
   const holderOverride = wantedHolder && memberList.some((m) => m.id === wantedHolder) ? wantedHolder : null;
-  const openDebts = await loadOpenDebts(period.sb, allMembers, group.currency);
-  const view = presentPeriod(period, session.member_id, openDebts);
-  const { balances, transfers, kasse } = view;
+  const [allOpenDebts, past] = await Promise.all([
+    loadOpenDebts(period.sb, allMembers, group.currency),
+    loadPastSettlements(period.sb, group.id),
+  ]);
+  const view = presentPeriodFor(period, session.member_id, allOpenDebts);
+  const { balances, transfers, kasse, open_debts: openDebts } = view;
   const isAdmin = view.is_admin;
+  // Büro-Modus: Einfache Mitglieder sehen nur, was sie selbst betrifft.
+  const onlyMine = group.office_mode === true && !isAdmin;
   const creditSum = balances.reduce((sum, b) => sum + Math.max(0, b.balance_cents), 0);
 
   return (
@@ -64,6 +70,11 @@ export default async function SettlementPage({
             timeZone: "Europe/Berlin",
           })}
         </p>
+        {onlyMine && (
+          <p className="mt-2 rounded-xl bg-hafer px-4 py-3 text-sm text-espresso">
+            Büro-Modus: Hier steht nur, was dich betrifft. Die Übersicht aller hat die Verwaltung.
+          </p>
+        )}
       </div>
 
       {openDebts.length > 0 && (
@@ -148,7 +159,9 @@ export default async function SettlementPage({
         {transfers.length === 0 ? (
           <Card>
             <p className="text-sm text-roest">
-              {creditSum > 0
+              {onlyMine
+                ? "Für dich gibt es gerade nichts zu überweisen."
+                : creditSum > 0
                 ? `Gerade schuldet niemand etwas. Das Guthaben von ${formatEuro(creditSum, group.currency)} bleibt stehen und wird mit den nächsten Kaffees verrechnet.`
                 : "Alles ausgeglichen. Nichts zu überweisen."}
             </p>
@@ -193,6 +206,44 @@ export default async function SettlementPage({
             </p>
             <FinalizeButton slug={slug} holderId={holderOverride} />
           </Card>
+        </section>
+      )}
+
+      {past.length > 0 && (
+        <section className="mt-8" aria-labelledby="past-heading">
+          <h2 id="past-heading" className="text-sm font-semibold text-roest mb-2">
+            Frühere Abrechnungen
+          </h2>
+          <ul className="grid gap-2">
+            {past.map((s) => (
+              <li key={s.id} className="flex items-center justify-between gap-3 rounded-xl bg-papier p-3 text-sm">
+                <span>
+                  <span className="block font-medium text-espresso">
+                    {new Date(s.finalized_at).toLocaleDateString("de-DE", {
+                      day: "numeric",
+                      month: "long",
+                      year: "numeric",
+                      timeZone: "Europe/Berlin",
+                    })}
+                  </span>
+                  <span className="text-roest">
+                    {s.transfers === 1 ? "1 Überweisung" : `${s.transfers} Überweisungen`}, {formatEuro(s.total_cents, group.currency)}
+                  </span>
+                </span>
+                <span className={s.open === 0 ? "text-[#35502F]" : "text-kirsche"}>
+                  {s.open === 0 ? "alles bezahlt" : s.open === 1 ? "1 offen" : `${s.open} offen`}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {isAdmin && (
+            <a
+              href={`/api/v1/groups/${slug}/export?art=abrechnungen`}
+              className="kk-link mt-3 inline-flex min-h-[44px] items-center text-sm"
+            >
+              Alle Abrechnungen als Tabelle (CSV)
+            </a>
+          )}
         </section>
       )}
     </main>

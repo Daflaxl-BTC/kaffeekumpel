@@ -12,6 +12,7 @@ import { supabaseService } from "@/lib/supabase/server";
 import type { SessionPayload } from "@/lib/auth/session";
 import { ApiError } from "@/lib/api/http";
 import { loadMemberContext, requireAdmin } from "@/lib/api/context";
+import { logAudit } from "@/lib/api/audit";
 import { isSchemaMissing } from "@/lib/db/errors";
 import { siteUrl } from "@/lib/site";
 import { mailConfigured, sendMail } from "@/lib/mail/resend";
@@ -45,7 +46,7 @@ export const CodeRedeemSchema = CodeRequestSchema.extend({
 
 interface TargetMember {
   group: { id: string; name: string; slug: string };
-  member: { id: string; name: string; email: string | null };
+  member: { id: string; name: string; email: string | null; session_version?: number | null };
 }
 
 async function loadTarget(slug: string, memberId: string): Promise<TargetMember> {
@@ -54,7 +55,8 @@ async function loadTarget(slug: string, memberId: string): Promise<TargetMember>
   if (!group) throw new ApiError(404, "group_not_found", "Gruppe nicht gefunden");
   const { data: member } = await sb
     .from("members")
-    .select("id, name, email")
+    // "*": session_version gibt es erst nach 20261225180000_firmenpaket.sql.
+    .select("*")
     .eq("id", memberId)
     .eq("group_id", group.id)
     .eq("active", true)
@@ -246,7 +248,13 @@ export async function redeemAccessCodeCore(raw: unknown): Promise<SessionPayload
 
   const outcome = typeof data === "string" ? data : "";
   if (outcome === "ok") {
-    return { group_id: group.id, slug: group.slug, member_id: member.id, name: member.name };
+    return {
+      group_id: group.id,
+      slug: group.slug,
+      member_id: member.id,
+      name: member.name,
+      v: member.session_version ?? 0,
+    };
   }
   if (outcome === "locked") {
     throw new ApiError(429, "too_many_attempts", "Zu viele Fehlversuche. Bitte fordere einen neuen Code an.");
@@ -259,6 +267,8 @@ export async function redeemAccessCodeCore(raw: unknown): Promise<SessionPayload
 
 export interface AdminCodeResult {
   code: string;
+  /** Persönlicher Link: öffnet die Anmeldung mit Mitglied und Code vorausgefüllt. */
+  link: string;
   expires_in: number;
   member: { id: string; name: string };
 }
@@ -268,6 +278,7 @@ export async function createAdminAccessCodeCore(
   session: SessionPayload,
   memberId: string,
   now: Date = new Date(),
+  opts: { silent?: boolean } = {},
 ): Promise<AdminCodeResult> {
   const targetId = z.string().uuid().parse(memberId);
   const { group, me } = await loadMemberContext(session);
@@ -312,8 +323,13 @@ export async function createAdminAccessCodeCore(
     throw new ApiError(500, "db_error", "Der Code konnte nicht erzeugt werden.");
   }
 
+  if (!opts.silent) {
+    await logAudit({ group_id: group.id, actor_id: me.id, target_id: targetId, action: "access_code_created" });
+  }
+
   return {
     code,
+    link: accessCodeLink(group.slug, targetId, code),
     expires_in: ADMIN_CODE_TTL_SECONDS,
     member: { id: (target as { id: string }).id, name: (target as { name: string }).name },
   };

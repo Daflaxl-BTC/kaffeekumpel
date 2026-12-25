@@ -14,6 +14,7 @@ import { supabaseService } from "@/lib/supabase/server";
 import type { SessionPayload } from "@/lib/auth/session";
 import { ApiError } from "@/lib/api/http";
 import { loadMemberContext } from "@/lib/api/context";
+import { logAudit } from "@/lib/api/audit";
 import { FORMER_MEMBER } from "@/lib/api/former-member";
 import { loadCurrentPeriod } from "@/lib/api/settlement";
 import { formatEuro } from "@/lib/utils";
@@ -156,6 +157,9 @@ export async function leaveGroupCore(session: SessionPayload): Promise<{ left: t
       () => undefined,
       () => undefined,
     );
+
+  // Ohne Bezug zur Person: Der Name ist gerade gelöscht worden.
+  await logAudit({ group_id: group.id, actor_id: null, action: "member_left" });
 
   return { left: true };
 }

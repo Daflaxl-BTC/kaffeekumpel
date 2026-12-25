@@ -26,7 +26,15 @@ export async function loadMe(session: SessionPayload): Promise<MemberRow> {
     .eq("active", true)
     .maybeSingle();
   if (!data) throw new ApiError(401, "unauthenticated", NOT_A_MEMBER);
+  if (!isCurrentSession(session, data as MemberRow)) throw new ApiError(401, "unauthenticated", SIGNED_OUT);
   return data as MemberRow;
+}
+
+export const SIGNED_OUT = "Dieses Gerät wurde abgemeldet. Bitte melde dich neu an.";
+
+/** Trägt die Anmeldung den aktuellen Stand? Nach „Geräte abmelden“ nicht mehr. */
+export function isCurrentSession(session: Pick<SessionPayload, "v">, member: { session_version?: number | null }): boolean {
+  return (session.v ?? 0) === (member.session_version ?? 0);
 }
 
 export const NOT_A_MEMBER = "Du bist kein Mitglied dieser Kasse mehr. Bitte neu beitreten.";
@@ -36,15 +44,7 @@ export const NOT_A_MEMBER = "Du bist kein Mitglied dieser Kasse mehr. Bitte neu 
  * hat, darf mit einem alten Cookie oder Token nichts mehr buchen.
  */
 export async function assertActiveMember(session: SessionPayload): Promise<void> {
-  const sb = supabaseService();
-  const { data } = await sb
-    .from("members")
-    .select("id")
-    .eq("id", session.member_id)
-    .eq("group_id", session.group_id)
-    .eq("active", true)
-    .maybeSingle();
-  if (!data) throw new ApiError(401, "unauthenticated", NOT_A_MEMBER);
+  await loadMe(session);
 }
 
 export interface MemberContext {
@@ -84,6 +84,8 @@ export function toGroupBlock(group: GroupRow): GroupBlock {
     extras_cents_per_cup: intOrNull(group.extras_cents_per_cup),
     // Fehlt die Spalte noch, gilt das alte, offene Verhalten.
     open_join: group.open_join !== false,
+    office_mode: group.office_mode === true,
+    joins_open: group.joins_open !== false,
     created_at: new Date(group.created_at).toISOString(),
   };
 }

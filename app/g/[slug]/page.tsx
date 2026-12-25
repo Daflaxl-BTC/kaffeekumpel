@@ -42,7 +42,7 @@ export default async function GroupPage({
     pendingCode && (await getTagStatus(pendingCode)).status === "unclaimed" ? pendingCode : null;
 
   return (
-    <LiveGroupView slug={slug} initialEvents={snapshot.events} groupId={state.group_id}>
+    <LiveGroupView slug={slug} initialEvents={snapshot.events} groupId={state.group_id} officeMode={snapshot.group.office_mode}>
       <GroupView
         slug={slug}
         snapshot={snapshot}

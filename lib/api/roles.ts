@@ -9,6 +9,7 @@ import { supabaseService } from "@/lib/supabase/server";
 import type { SessionPayload } from "@/lib/auth/session";
 import { ApiError } from "@/lib/api/http";
 import { loadMemberContext, requireAdmin } from "@/lib/api/context";
+import { logAudit } from "@/lib/api/audit";
 
 export type MemberRole = "admin" | "member";
 
@@ -51,5 +52,11 @@ export async function setMemberRoleCore(
 
   const { error } = await sb.from("members").update({ role }).eq("id", target.id).eq("group_id", group.id).eq("active", true);
   if (error) throw new ApiError(500, "db_error", error.message);
+  await logAudit({
+    group_id: group.id,
+    actor_id: me.id,
+    target_id: target.id,
+    action: role === "admin" ? "role_admin" : "role_member",
+  });
   return { name: target.name, role };
 }

@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SignJWT } from "jose";
 import { ApiError, optionalSession } from "@/lib/api/http";
-import { assertActiveMember } from "@/lib/api/context";
+import { loadMemberContext } from "@/lib/api/context";
 
 /**
  * Gibt ein kurzlebiges JWT (HS256, 1h) zurück, mit dem der Browser-Realtime-
@@ -66,9 +66,11 @@ export async function GET(req: NextRequest) {
   }
   // Wer die Kasse verlassen hat, bekommt keinen Zugang mehr zum Live-Kanal.
   try {
-    await assertActiveMember(session);
+    // Was über den Kanal ankommt, entscheidet die Leseregel der Datenbank bei jeder Buchung
+    // neu (private.live_allowed). Im Büro-Modus sind das nur ausgerufene Kaffeerunden.
+    await loadMemberContext(session);
   } catch (err) {
-    if (err instanceof ApiError && err.status === 401) {
+    if (err instanceof ApiError && (err.status === 401 || err.status === 404)) {
       return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
     }
     throw err;

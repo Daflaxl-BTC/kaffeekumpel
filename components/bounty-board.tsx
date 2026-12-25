@@ -9,7 +9,7 @@ import { CupGlyph } from "@/components/brand/cup-glyph";
 import { claimTaskAction, completeTaskAction, releaseTaskAction } from "@/app/g/[slug]/actions";
 import { useNow } from "@/hooks/use-now";
 import { formatClock, formatCups, formatDayClock, formatDuration } from "@/lib/format";
-import { formatEuro, relativeTimeDE } from "@/lib/utils";
+import { formatEuro, relativeDayDE, relativeTimeDE } from "@/lib/utils";
 import type { ApiTask } from "@/lib/bounty/types";
 
 interface Props {
@@ -21,6 +21,8 @@ interface Props {
   currency: string;
   /** Serverzeit des Renderings (ISO), Startwert für die Countdowns. */
   serverNow: string;
+  /** Büro-Modus: Was andere erledigt haben, steht nur mit dem Tag da. */
+  officeMode?: boolean;
 }
 
 type Busy = { taskId: string; action: "claim" | "release" | "complete" } | null;
@@ -43,7 +45,7 @@ const STATE_TONE: Record<ApiTask["state"], BadgeTone> = {
  * Putzbörse: eine Karte je Aufgabe mit Dankeschön, Countdown bis zur nächsten
  * Erhöhung und den Aktionen "Mach ich", "Erledigt" und "Der Kasse schenken".
  */
-export function BountyBoard({ slug, tasks, meId, isAdmin, coffeePriceCents, currency, serverNow }: Props) {
+export function BountyBoard({ slug, tasks, meId, isAdmin, coffeePriceCents, currency, serverNow, officeMode = false }: Props) {
   const now = useNow(serverNow);
   const [pending, startTransition] = useTransition();
   const [busy, setBusy] = useState<Busy>(null);
@@ -150,7 +152,7 @@ export function BountyBoard({ slug, tasks, meId, isAdmin, coffeePriceCents, curr
                   </div>
                 ) : null}
 
-                <TaskStatusLine task={task} now={now} meId={meId} />
+                <TaskStatusLine task={task} now={now} meId={meId} dayOnly={officeMode} />
 
                 {confirming ? (
                   <div className="mt-4 rounded-2xl bg-hafer p-4" role="group" aria-label="Aufgabe abschließen">
@@ -258,7 +260,7 @@ export function BountyBoard({ slug, tasks, meId, isAdmin, coffeePriceCents, curr
   );
 }
 
-function TaskStatusLine({ task, now, meId }: { task: ApiTask; now: number; meId: string }) {
+function TaskStatusLine({ task, now, meId, dayOnly }: { task: ApiTask; now: number; meId: string; dayOnly: boolean }) {
   const until = (iso: string) => formatDuration(Date.parse(iso) - now);
   const lines: string[] = [];
 
@@ -266,7 +268,11 @@ function TaskStatusLine({ task, now, meId }: { task: ApiTask; now: number; meId:
     lines.push(`Wieder fällig in ${until(task.due_at)}.`);
     if (task.last_done_at) {
       const who = task.last_done_by ? ` von ${task.last_done_by.name}` : "";
-      lines.push(`Zuletzt erledigt ${relativeTimeDE(new Date(task.last_done_at), new Date(now))}${who}.`);
+      const when =
+        dayOnly && task.last_done_by?.member_id !== meId
+          ? relativeDayDE(new Date(task.last_done_at), new Date(now))
+          : relativeTimeDE(new Date(task.last_done_at), new Date(now));
+      lines.push(`Zuletzt erledigt ${when}${who}.`);
     }
     lines.push(`Dankeschön ab Fälligkeit: ${formatCups(task.reward_base_cups)}, höchstens ${formatCups(task.reward_max_cups)}.`);
   } else if (task.state === "open") {

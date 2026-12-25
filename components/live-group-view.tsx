@@ -8,6 +8,8 @@ interface Props {
   slug: string;
   groupId: string;
   initialEvents: { id: string }[];
+  /** Büro-Modus: Über den Live-Kanal kommen nur Kaffeerunden, alles andere lädt minütlich nach. */
+  officeMode?: boolean;
   children: React.ReactNode;
 }
 
@@ -17,7 +19,7 @@ interface Props {
  * oder im Minutentakt. "Offline" stand hier früher auch dann, wenn nur der
  * Live-Kanal fehlte (manche Firmennetze sperren ihn), obwohl alles funktioniert.
  */
-export function LiveGroupView({ slug, groupId, children }: Props) {
+export function LiveGroupView({ slug, groupId, officeMode = false, children }: Props) {
   const router = useRouter();
   const { connected } = useRealtimeEvents({
     slug,
@@ -48,10 +50,10 @@ export function LiveGroupView({ slug, groupId, children }: Props) {
         role="status"
       >
         <span
-          className={`h-2 w-2 rounded-full ${connected ? "bg-salbei" : "bg-holz-400"}`}
+          className={`h-2 w-2 rounded-full ${connected && !officeMode ? "bg-salbei" : "bg-holz-400"}`}
           aria-hidden="true"
         />
-        <span>{connected ? "Live" : "Minütlich aktuell"}</span>
+        <span>{connected && !officeMode ? "Live" : "Minütlich aktuell"}</span>
         <span className="kk-tabular tracking-wider text-espresso">{slug}</span>
       </div>
       {children}

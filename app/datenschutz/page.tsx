@@ -52,9 +52,9 @@ export default function DatenschutzPage() {
     <>
     <SiteHeader current="recht" />
     <main className="px-5 pt-10 sm:px-8 sm:pt-16 max-w-2xl mx-auto text-espresso [&_a]:underline-offset-4 [&_code]:rounded [&_code]:bg-hafer [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-[0.9em]">
-      <h1 className="kk-h2 mb-2">Datenschutzerklärung</h1>
+      <h1 className="kk-h2 mb-2">Datenschutz&shy;erklärung</h1>
       <p className="text-sm text-roest mb-8">
-        Stand: {hosting.stand}. Abschnitt {nr(8)} sowie Abschnitte {nr(10)} bis {nr(12)} ergänzt am 13. Dezember 2026, Abschnitt 2 um die Anmeldung per Code und Abschnitt {nr(10)} um das Amazon EU-Partnerprogramm ergänzt am 19. Dezember 2026, Abschnitte {nr(6)} und {nr(8)} um Jahresrückblick, Storno und Missbrauchsschutz ergänzt am 20. Dezember 2026, Abschnitt 3 (Cookies) und die Angaben zu Amazon-Links in der App in Abschnitt {nr(10)} aktualisiert am 25. Dezember 2026.
+        Stand: {hosting.stand}. Abschnitt {nr(8)} sowie Abschnitte {nr(10)} bis {nr(12)} ergänzt am 13. Dezember 2026, Abschnitt 2 um die Anmeldung per Code und Abschnitt {nr(10)} um das Amazon EU-Partnerprogramm ergänzt am 19. Dezember 2026, Abschnitte {nr(6)} und {nr(8)} um Jahresrückblick, Storno und Missbrauchsschutz ergänzt am 20. Dezember 2026, Abschnitt 3 (Cookies) und die Angaben zu Amazon-Links in der App in Abschnitt {nr(10)} aktualisiert am 25. Dezember 2026, Büro-Modus, Protokoll und Datenexport in den Abschnitten 2, {nr(6)}, {nr(8)}, {nr(9)} und {nr(11)} ergänzt am 25. Dezember 2026.
       </p>
 
       <section className="space-y-8 leading-relaxed">
@@ -82,7 +82,11 @@ export default function DatenschutzPage() {
             <li>der Name, den jedes Mitglied wählt (ein Spitzname genügt),</li>
             <li>freiwillig eine E-Mail-Adresse und ein PayPal-Name im eigenen Profil,</li>
             <li>Einträge mit Zeitpunkt: getrunkene Kaffees, Einkäufe mit Betrag, Nachfüllen, Putzen,</li>
-            <li>Abrechnungen und die daraus folgenden Überweisungen zwischen Mitgliedern.</li>
+            <li>Abrechnungen und die daraus folgenden Überweisungen zwischen Mitgliedern,</li>
+            <li>
+              ein Protokoll, was die Verwaltung an Einstellungen, Zugängen und Abrechnungen geändert hat (wer, was,
+              wann).
+            </li>
           </ul>
           <p>
             Zweck ist allein die Kaffeekasse: Strichliste, Putzplan und Abrechnung innerhalb eurer
@@ -94,6 +98,11 @@ export default function DatenschutzPage() {
           <p>
             Wer den sechsstelligen Gruppencode oder den QR-Code kennt, kann der Gruppe beitreten und
             ihre Einträge sehen. Gebt den Code deshalb nur an Personen weiter, die zur Gruppe gehören.
+          </p>
+          <p>
+            Die Verwaltung kann den Büro-Modus einschalten. Dann sehen Mitglieder nicht, wann oder wie viel andere
+            trinken; Einkäufe und Putzdienste anderer erscheinen ohne Uhrzeit, und die Stände aller sieht nur die
+            Verwaltung. Wer eine Kaffeerunde ausruft, erscheint dagegen bei allen mit Name und Uhrzeit. Gespeichert werden die Zeitpunkte weiterhin, weil die Abrechnung sie braucht.
           </p>
           <p>
             Als bereits vorhandenes Mitglied meldet ihr euch auf einem neuen Gerät mit einem
@@ -167,7 +176,8 @@ export default function DatenschutzPage() {
             Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO; unser berechtigtes Interesse ist ein
             unterhaltsamer Rückblick auf Abruf. Die Übermittlung in die USA stützt sich auf die
             EU-Standardvertragsklauseln (Art. 46 Abs. 2 lit. c DSGVO). Ohne diese Funktion zu nutzen,
-            geht nichts an Anthropic.
+            geht nichts an Anthropic. Im Büro-Modus erstellen wir den Rückblick ganz ohne Sprachmodell; er zeigt dann nur
+            Summen der Kasse und die eigenen Zahlen der abrufenden Person.
           </p>
         </Abschnitt>
 
@@ -191,7 +201,8 @@ export default function DatenschutzPage() {
           <p>
             Buchungen bleiben gespeichert, damit Verlauf, Abrechnung und Jahresrückblick einer Gruppe
             vollständig sind. Eine stornierte Buchung bleibt als storniert markiert erhalten und zählt nicht
-            mehr mit. Entfernt die Verwaltung ein Mitglied, löschen wir dessen E-Mail-Adresse und
+            mehr mit. Einträge im Protokoll löschen wir nach zwölf Monaten; darin stehen nur Kennungen, keine Namen.
+            Entfernt die Verwaltung ein Mitglied, löschen wir dessen E-Mail-Adresse und
             PayPal-Namen; der Name bleibt bei den bisherigen Buchungen der Gruppe stehen.
           </p>
           <p>
@@ -210,7 +221,8 @@ export default function DatenschutzPage() {
 
         <Abschnitt titel={`${nr(9)}. Eure Rechte`}>
           <p>
-            Ihr habt das Recht auf Auskunft (Art. 15 DSGVO), Berichtigung (Art. 16), Löschung (Art. 17),
+            Euer Profil, eure Buchungen und eure Überweisungen könnt ihr unter „Mein Bereich“ selbst herunterladen.
+            Darüber hinaus habt ihr das Recht auf Auskunft (Art. 15 DSGVO), Berichtigung (Art. 16), Löschung (Art. 17),
             Einschränkung der Verarbeitung (Art. 18) und Datenübertragbarkeit (Art. 20). Soweit wir uns
             auf berechtigte Interessen stützen, könnt ihr der Verarbeitung aus Gründen, die sich aus eurer
             besonderen Situation ergeben, widersprechen (Art. 21). Eine E-Mail an die oben genannte
@@ -274,7 +286,7 @@ export default function DatenschutzPage() {
         <Abschnitt titel={`${nr(11)}. Kurze Hinweise in der Kasse`}>
           <p>
             In der Kasse zeigen wir einen kurzen Satz zur Lage des Tages, zum Beispiel wie viele Tassen heute schon
-            eingetragen sind. Ist die Funktion aktiv, lassen wir diesen Satz höchstens einmal je Kasse und Tag von einem
+            eingetragen sind. Im Büro-Modus gibt es diesen Satz nicht. Ist die Funktion aktiv, lassen wir diesen Satz höchstens einmal je Kasse und Tag von einem
             Sprachmodell der Anthropic PBC (Anschrift siehe Abschnitt {nr(6)}) formulieren. Dafür übermitteln wir
             ausschließlich Zahlen: Tassen heute und in den letzten sieben Tagen, Anzahl der aktiven Mitglieder, Anzahl
             offener Aufgaben, geschätzte Reichweite der Bohnen in Tagen und den Wochentag. Namen von Personen oder

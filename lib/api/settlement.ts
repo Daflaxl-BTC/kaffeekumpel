@@ -16,6 +16,8 @@ import type { SessionPayload } from "@/lib/auth/session";
 import { ApiError } from "@/lib/api/http";
 import { loadEventsAfter } from "@/lib/api/events-load";
 import { assertActiveMember } from "@/lib/api/context";
+import { logAudit } from "@/lib/api/audit";
+import { officeSettlement } from "@/lib/office-mode";
 import type { GroupRow, MemberRow, OpenDebt, SettlementSnapshot } from "@/lib/api/types";
 
 export interface CurrentPeriod {
@@ -193,7 +195,13 @@ export async function getSettlementSnapshot(session: SessionPayload): Promise<Se
   // Auch Lesen nur für aktive Mitglieder: Die Abrechnung zeigt Namen und PayPal-Links.
   await assertActiveMember(session);
   const period = await loadCurrentPeriod(session.slug);
-  return presentPeriod(period, session.member_id, await loadOpenDebts(period.sb, period.allMembers, period.group.currency));
+  return presentPeriodFor(period, session.member_id, await loadOpenDebts(period.sb, period.allMembers, period.group.currency));
+}
+
+/** Wie presentPeriod, im Büro-Modus auf das beschränkt, was diese Person angeht. */
+export function presentPeriodFor(period: CurrentPeriod, meId: string, openDebts: OpenDebt[]): SettlementSnapshot {
+  const view = presentPeriod(period, meId, openDebts);
+  return period.group.office_mode === true ? officeSettlement(view, meId) : view;
 }
 
 export function presentPeriod(period: CurrentPeriod, meId: string, openDebts: OpenDebt[]): SettlementSnapshot {
@@ -328,6 +336,7 @@ export async function finalizeSettlementCore(
   session: SessionPayload,
   opts: { kasseHolderId?: string | null } = {},
 ): Promise<{ settlement_id: string; transfers: number }> {
+  await assertActiveMember(session);
   const coveredTo = new Date();
   const { sb, group, coveredFrom, memberList, result, truncated } = await loadCurrentPeriod(
     session.slug,
@@ -359,6 +368,13 @@ export async function finalizeSettlementCore(
     covered_to: coveredTo.toISOString(),
     carry,
     transfers,
+  });
+
+  await logAudit({
+    group_id: group.id,
+    actor_id: session.member_id,
+    action: "settlement_finalized",
+    details: { transfers: transfers.length },
   });
 
   return { settlement_id: settlementId, transfers: transfers.length };

@@ -204,6 +204,11 @@ function renderMemberCard(
   `;
 }
 
+/** "2026-12-03" → "3. Dezember" */
+function formatDayDE(isoDay: string): string {
+  return new Date(`${isoDay}T12:00:00Z`).toLocaleDateString("de-DE", { day: "numeric", month: "long", timeZone: "UTC" });
+}
+
 export function renderRecapHtml(input: RecapInput): string {
   const {
     group,
@@ -218,6 +223,7 @@ export function renderRecapHtml(input: RecapInput): string {
     group_url,
   } = input;
 
+  const office = input.office_mode === true;
   const top = stats.top_drinker;
   const topBuyer = stats.top_buyer;
 
@@ -477,7 +483,14 @@ export function renderRecapHtml(input: RecapInput): string {
         <div class="kpi-value">${money(stats.avg_price_cents, group.currency)}</div>
         <div class="kpi-sub">aus echten Einkäufen</div>
       </div>
-      <div class="kpi">
+      ${
+        office
+          ? `<div class="kpi">
+        <div class="kpi-label">Stärkster Tag</div>
+        <div class="kpi-value">${stats.peak_day ? `${stats.peak_day.coffees} Tassen` : "keiner"}</div>
+        <div class="kpi-sub">${stats.peak_day ? esc(formatDayDE(stats.peak_day.date)) : "noch nichts eingetragen"}</div>
+      </div>`
+          : `      <div class="kpi">
         <div class="kpi-label">Top-Trinker</div>
         <div class="kpi-value">${top ? esc(top.name) : "noch niemand"}</div>
         <div class="kpi-sub">${top ? `${top.coffees} Tassen` : "niemand"}${
@@ -485,13 +498,17 @@ export function renderRecapHtml(input: RecapInput): string {
             ? ` · Einkaufs-König: <strong>${esc(topBuyer.name)}</strong> (${money(topBuyer.spend_cents, group.currency)})`
             : ""
         }</div>
-      </div>
+      </div>`
+      }
     </section>
 
     <h2 class="section-title">Kaffees pro ${daily.length > 45 ? "Monat" : "Tag"}</h2>
     <div class="chart">${renderChart(daily)}</div>
 
-    <h2 class="section-title">Abrechnungen im Zeitraum</h2>
+    ${
+      office
+        ? ""
+        : `<h2 class="section-title">Abrechnungen im Zeitraum</h2>
     <div class="settlement">
       <table>
         <thead>
@@ -507,7 +524,8 @@ export function renderRecapHtml(input: RecapInput): string {
           ${settlementBody}
         </tbody>
       </table>
-    </div>
+    </div>`
+    }
 
     <div class="fun">
       <div>${esc(fun_fact)}</div>
@@ -540,11 +558,15 @@ export function renderRecapHtml(input: RecapInput): string {
       </div>
     </header>
 
-    <h1 class="headline">Und jetzt mal zu euch.</h1>
+    <h1 class="headline">${office ? "Und jetzt zu dir." : "Und jetzt mal zu euch."}</h1>
     <div class="personal-intro">
-      Jede:r kriegt einen eigenen Kommentar, basierend auf dem,
+      ${
+        office
+          ? "Diese Seite siehst nur du. Im Büro-Modus bekommt niemand die Zahlen der anderen zu sehen."
+          : `Jede:r kriegt einen eigenen Kommentar, basierend auf dem,
       was die Maschine über ${period.type === "year" ? "das Jahr" : "den Monat"} von euch gesehen hat.
-      Keine Wertung, nur Zahlen mit etwas Augenzwinkern.
+      Keine Wertung, nur Zahlen mit etwas Augenzwinkern.`
+      }
     </div>
 
     <div class="member-grid">

@@ -6,6 +6,8 @@ import { supabaseService } from "@/lib/supabase/server";
 import { GroupSettingsForm } from "@/components/group-settings-form";
 import { MemberAccess } from "@/components/member-access";
 import { OwnTags, type OwnTag } from "@/components/own-tags";
+import { OfficeSettings } from "@/components/office-settings";
+import { ExportCard } from "@/components/export-card";
 import { listGroupTagsCore } from "@/lib/api/tags";
 
 export const metadata = { title: "Einstellungen" };
@@ -66,8 +68,17 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
         {isAdmin ? (
           <div className="space-y-6">
             <GroupSettingsForm group={group} />
-            <MemberAccess slug={slug} openJoin={group.open_join} members={accessMembers} meId={ctx.me.id} />
+            <OfficeSettings slug={slug} officeMode={group.office_mode} openJoin={group.open_join} />
+            <MemberAccess
+              slug={slug}
+              openJoin={group.open_join}
+              joinsOpen={group.joins_open}
+              officeMode={group.office_mode}
+              members={accessMembers}
+              meId={ctx.me.id}
+            />
             <OwnTags slug={slug} tags={ownTags} />
+            <ExportCard slug={slug} />
           </div>
         ) : (
           <p className="rounded-2xl bg-papier p-5 text-sm text-roest shadow-warm-sm">

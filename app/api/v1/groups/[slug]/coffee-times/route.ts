@@ -1,4 +1,4 @@
-import { requireSession, jsonOk, jsonError } from "@/lib/api/http";
+import { requireSession, jsonOk, jsonError, readJson } from "@/lib/api/http";
 import { getCoffeeTimes, saveCoffeeTimes } from "@/lib/api/coffee-times";
 import { CoffeeTimesInputSchema } from "@/lib/calendar/times";
 
@@ -19,7 +19,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ slug: st
   try {
     const { slug } = await params;
     const session = await requireSession(req, slug);
-    const body = CoffeeTimesInputSchema.parse(await req.json());
+    const body = CoffeeTimesInputSchema.parse(await readJson(req));
     return jsonOk(await saveCoffeeTimes(session, body));
   } catch (err) {
     return jsonError(err);

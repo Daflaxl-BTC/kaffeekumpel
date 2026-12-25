@@ -3,7 +3,7 @@ import { Logo } from "@/components/brand/logo";
 import { buttonClasses } from "@/components/ui/button";
 
 /** Kopfzeile der öffentlichen Seiten. */
-export function SiteHeader({ current }: { current?: "start" | "aufsteller" | "empfehlungen" | "neu" | "recht" }) {
+export function SiteHeader({ current }: { current?: "start" | "aufsteller" | "empfehlungen" | "unternehmen" | "neu" | "recht" }) {
   const link =
     "inline-flex min-h-[44px] items-center rounded-xl px-3 text-[0.9375rem] font-medium text-roest transition-colors hover:bg-hafer hover:text-espresso aria-[current=page]:text-espresso aria-[current=page]:font-semibold";
   return (
@@ -21,6 +21,9 @@ export function SiteHeader({ current }: { current?: "start" | "aufsteller" | "em
         </Link>
         <Link href="/aufsteller" aria-current={current === "aufsteller" ? "page" : undefined} className={`${link} hidden md:inline-flex`}>
           Aufsteller
+        </Link>
+        <Link href="/unternehmen" aria-current={current === "unternehmen" ? "page" : undefined} className={`${link} hidden md:inline-flex`}>
+          Unternehmen
         </Link>
         <Link href="/empfehlungen" aria-current={current === "empfehlungen" ? "page" : undefined} className={`${link} hidden md:inline-flex`}>
           Empfehlungen

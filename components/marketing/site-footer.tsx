@@ -29,6 +29,11 @@ export function SiteFooter() {
               </Link>
             </li>
             <li>
+              <Link className={link} href="/unternehmen">
+                Unternehmen
+              </Link>
+            </li>
+            <li>
               <a className={link} href={`mailto:${CONTACT}`}>
                 Kontakt
               </a>

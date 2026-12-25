@@ -34,6 +34,8 @@ async function fetchRealtimeToken(slug: string): Promise<string | null> {
  * /api/realtime-token und setzt es via `realtime.setAuth()`. Ohne Token sieht
  * die Policy keine group_ids und das Abo bleibt leer.
  *
+ * Im Büro-Modus lässt dieselbe Policy nur ausgerufene Kaffeerunden durch.
+ *
  * Voraussetzung: Realtime für public.events ist in der Publication.
  */
 export function useRealtimeEvents({ slug, groupId, onInsert }: Options) {

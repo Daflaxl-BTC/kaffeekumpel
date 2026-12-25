@@ -15,7 +15,8 @@ import { loadMyOpenDebtCents } from "@/lib/api/settlement";
 import { parseCarry, settleWithKasse } from "@/lib/settlement/calculate";
 import type { SessionPayload } from "@/lib/auth/session";
 import { ApiError } from "@/lib/api/http";
-import { loadGroup, toGroupBlock, NOT_A_MEMBER } from "@/lib/api/context";
+import { isCurrentSession, loadGroup, toGroupBlock, NOT_A_MEMBER, SIGNED_OUT } from "@/lib/api/context";
+import { MIN_MEMBERS_FOR_PATTERNS, officeCleaning, officeEvents, officeTasks, startOfBerlinDay } from "@/lib/office-mode";
 import { freeFormerName, nameTaken, UNIQUE_VIOLATION } from "@/lib/api/member-names";
 import { isLiveEvent, loadEventsAfter, normalizeEvent } from "@/lib/api/events-load";
 import { initBountyForNewGroup } from "@/lib/bounty/seed";
@@ -110,6 +111,63 @@ export function joinNeedsVerification(group: { open_join?: unknown }): boolean {
   return group.open_join === false;
 }
 
+/** Dürfen neue Mitglieder mit dem Kürzel allein beitreten? Fehlt die Spalte noch, ja. */
+export function joinsAreOpen(group: { joins_open?: unknown }): boolean {
+  return group.joins_open !== false;
+}
+
+export const JOINS_CLOSED_MESSAGE =
+  "Diese Kasse nimmt neue Mitglieder nur über die Verwaltung auf. Bitte sie, dich anzulegen; du bekommst dann einen persönlichen Zugang.";
+
+/** So viele neue Mitglieder je Kasse und Stunde. Ein großes Büro kommt damit hin, ein Skript nicht. */
+export const MAX_JOINS_PER_HOUR = 60;
+
+async function enforceJoinBrake(sb: ReturnType<typeof supabaseService>, groupId: string, now: Date): Promise<void> {
+  const { count, error } = await sb
+    .from("members")
+    .select("id", { count: "exact", head: true })
+    .eq("group_id", groupId)
+    .gt("created_at", new Date(now.getTime() - 60 * 60 * 1000).toISOString());
+  // Zählen ist eine Bremse, keine Voraussetzung.
+  if (error) {
+    console.error("[join] Beitrittsbremse nicht prüfbar:", error.code);
+    return;
+  }
+  if ((count ?? 0) >= MAX_JOINS_PER_HOUR) {
+    throw new ApiError(
+      429,
+      "too_many_joins",
+      "Gerade treten sehr viele auf einmal bei. Bitte versuch es in einer Stunde noch einmal.",
+      { retry_after_seconds: 3600 },
+    );
+  }
+}
+
+/**
+ * Legt ein Mitglied an. Trägt den Namen nur noch ein entferntes Mitglied, darf er wieder
+ * benutzt werden. Geteilt von Beitritt und „Mitglied anlegen“ der Verwaltung.
+ */
+export async function insertMember(
+  sb: ReturnType<typeof supabaseService>,
+  groupId: string,
+  name: string,
+  now: Date = new Date(),
+): Promise<{ id: string; name: string }> {
+  await enforceJoinBrake(sb, groupId, now);
+  const insert = () => sb.from("members").insert({ group_id: groupId, name }).select("id, name").single();
+  let { data: member, error } = await insert();
+  if (error?.code === UNIQUE_VIOLATION) {
+    if (!(await freeFormerName(sb, groupId, name))) throw nameTaken();
+    ({ data: member, error } = await insert());
+    if (error?.code === UNIQUE_VIOLATION) throw nameTaken();
+  }
+  if (error || !member) {
+    if (error) console.error("[join] Beitritt fehlgeschlagen:", error.code, error.message);
+    throw new ApiError(409, "join_failed", "Der Beitritt hat nicht geklappt. Bitte versuch es noch einmal.");
+  }
+  return member as { id: string; name: string };
+}
+
 /** Tritt einer bestehenden Gruppe bei (als bestehendes oder neues Mitglied). */
 export async function joinGroupCore(input: JoinInput): Promise<SessionPayload> {
   const sb = supabaseService();
@@ -119,11 +177,13 @@ export async function joinGroupCore(input: JoinInput): Promise<SessionPayload> {
 
   let memberId: string;
   let memberName: string;
+  let version = 0;
 
   if (input.mode === "existing" && input.existingMemberId) {
     const { data: member } = await sb
       .from("members")
-      .select("id, name")
+      // "*": session_version gibt es erst nach 20261225180000_firmenpaket.sql.
+      .select("*")
       .eq("id", input.existingMemberId)
       .eq("group_id", group.id)
       .eq("active", true)
@@ -139,34 +199,25 @@ export async function joinGroupCore(input: JoinInput): Promise<SessionPayload> {
     }
     memberId = member.id;
     memberName = member.name;
+    version = (member as MemberRow).session_version ?? 0;
   } else if (input.mode === "new" && input.newName) {
-    const newName = input.newName;
-    const insert = () =>
-      sb.from("members").insert({ group_id: group.id, name: newName }).select("id, name").single();
-    let { data: member, error } = await insert();
-    if (error?.code === UNIQUE_VIOLATION) {
-      // Trägt den Namen nur noch ein entferntes Mitglied, darf er wieder benutzt werden.
-      if (!(await freeFormerName(sb, group.id, newName))) throw nameTaken();
-      ({ data: member, error } = await insert());
-      if (error?.code === UNIQUE_VIOLATION) throw nameTaken();
+    if (!joinsAreOpen(group as { joins_open?: unknown })) {
+      throw new ApiError(403, "joins_closed", JOINS_CLOSED_MESSAGE);
     }
-    if (error || !member) {
-      if (error) console.error("[join] Beitritt fehlgeschlagen:", error.code, error.message);
-      throw new ApiError(409, "join_failed", "Der Beitritt hat nicht geklappt. Bitte versuch es noch einmal.");
-    }
+    const member = await insertMember(sb, group.id, input.newName);
     memberId = member.id;
     memberName = member.name;
   } else {
     throw new ApiError(422, "invalid_input", "Ungültige Eingabe");
   }
 
-  return { group_id: group.id, slug: input.slug, member_id: memberId, name: memberName };
+  return { group_id: group.id, slug: input.slug, member_id: memberId, name: memberName, v: version };
 }
 
 /** Öffentliche Mitgliederliste (ohne PII) für den Join-Screen. */
 export async function listPublicMembers(
   slug: string,
-): Promise<{ name: string; verification_required: boolean; members: JoinMember[] }> {
+): Promise<{ name: string; verification_required: boolean; joins_open: boolean; members: JoinMember[] }> {
   const sb = supabaseService();
   const { data: group } = await sb.from("groups").select("*").eq("slug", slug).single();
   if (!group) throw new ApiError(404, "group_not_found", "Gruppe nicht gefunden");
@@ -184,6 +235,7 @@ export async function listPublicMembers(
     name: group.name,
     // Additiv: sagt der App vorab, ob bestehende Mitglieder einen Code brauchen.
     verification_required: joinNeedsVerification(group as { open_join?: unknown }),
+    joins_open: joinsAreOpen(group as { joins_open?: unknown }),
     members: (members ?? []) as JoinMember[],
   };
 }
@@ -225,12 +277,19 @@ export async function loadGroupState(session: SessionPayload, opts: GroupStateOp
   const sb = supabaseService();
   const group = await loadGroup(session.slug);
   const bountyEnabled = group.bounty_enabled === true;
+  const officeMode = group.office_mode === true;
   const windowStart = new Date(now.getTime() - KONTO_WINDOW_DAYS * DAY_MS).toISOString();
 
   const [membersRes, productsRes, recentRes, lastSettlementRes, windowEvents, taskRows, myOpenDebtCents] = await Promise.all([
     sb.from("members").select("*").eq("group_id", group.id).eq("active", true).order("created_at", { ascending: true }),
     sb.from("products").select("*").eq("group_id", group.id).order("name"),
-    sb.from("events").select("*").eq("group_id", group.id).order("created_at", { ascending: false }).limit(30),
+    (officeMode
+      ? // Schon in der Abfrage: Sonst füllten fremde Kaffees die 30 Zeilen, und vom Rest bliebe fast nichts.
+        sb.from("events").select("*").eq("group_id", group.id).or(`type.neq.coffee,member_id.eq.${session.member_id}`)
+      : sb.from("events").select("*").eq("group_id", group.id)
+    )
+      .order("created_at", { ascending: false })
+      .limit(30),
     sb
       .from("settlements")
       // "*": carry gibt es erst nach 20261213100400_settlement_carry.sql.
@@ -248,13 +307,15 @@ export async function loadGroupState(session: SessionPayload, opts: GroupStateOp
   const productList = (productsRes.data ?? []) as ProductRow[];
   // Verlauf: Die Website zeigt Stornos durchgestrichen. Die App kennt das Feld noch nicht und
   // würde sie wie gültige Buchungen anzeigen, also bekommt sie nur gültige.
-  const recentEvents = ((recentRes.data ?? []) as EventRow[])
+  const loadedRecent = ((recentRes.data ?? []) as EventRow[])
     .map(normalizeEvent)
     .filter((e) => opts.channel !== "app" || isLiveEvent(e));
 
   const coveredFrom = lastSettlementRes.data?.covered_to
     ? new Date(lastSettlementRes.data.covered_to as string).toISOString()
     : new Date(group.created_at).toISOString();
+
+  const recentEvents = officeMode ? officeEvents(loadedRecent, session.member_id, coveredFrom) : loadedRecent;
 
   // Reicht der Abrechnungszeitraum weiter zurück als das 90-Tage-Fenster, den Rest nachladen.
   let allEvents = windowEvents.events;
@@ -287,8 +348,8 @@ export async function loadGroupState(session: SessionPayload, opts: GroupStateOp
   const choreEvents = allEvents.filter(isChoreEvent);
   const tasks =
     bountyEnabled && taskRows ? presentTasks(taskRows, memberList, choreEvents, group.coffee_price_cents, now) : [];
-  const live = computeLive(allEvents, names, now);
-  const heroes = bountyEnabled
+  const live = computeLive(officeMode ? allEvents.filter((e) => e.type === "round") : allEvents, names, now);
+  const heroes = bountyEnabled && !officeMode
     ? computeHeroes(memberList, choreEvents, now).map((h) => ({ ...h, name: names.get(h.member_id) ?? "?" }))
     : [];
 
@@ -299,10 +360,12 @@ export async function loadGroupState(session: SessionPayload, opts: GroupStateOp
     beans_price_cents_per_kg: group.beans_price_cents_per_kg,
     now,
   });
-  const plan = planCoffeeTimes(allEvents, now);
+  const showPattern = !officeMode || memberList.length >= MIN_MEMBERS_FOR_PATTERNS;
+  const plan = planCoffeeTimes(showPattern ? allEvents : [], now);
 
   let impulse: string | null = null;
-  if (opts.schedule && allEvents.length > 0) {
+  // Im Büro-Modus geht nichts an ein Sprachmodell, auch keine Summen.
+  if (opts.schedule && !officeMode && allEvents.length > 0) {
     const today = berlinDay(now);
     const weekAgo = now.getTime() - 7 * DAY_MS;
     let coffeesToday = 0;
@@ -351,6 +414,8 @@ export async function loadGroupState(session: SessionPayload, opts: GroupStateOp
   const me = memberList.find((m) => m.id === session.member_id);
   // Wer die Kasse verlassen hat, liest mit einem alten Cookie oder Token nichts mehr.
   if (!me) throw new ApiError(401, "unauthenticated", NOT_A_MEMBER);
+  if (!isCurrentSession(session, me)) throw new ApiError(401, "unauthenticated", SIGNED_OUT);
+  const isAdmin = me.role === "admin";
   const activeIds = new Set(memberList.map((m) => m.id));
 
   return {
@@ -377,11 +442,18 @@ export async function loadGroupState(session: SessionPayload, opts: GroupStateOp
       members: memberList.map((m) => ({ id: m.id, name: m.name, role: m.role })),
       former_members: formerMembers,
       events: recentEvents,
-      products: productList,
+      // Ein Artikel entsteht mit dem ersten Einkauf: Auch seine Uhrzeit ist im Büro-Modus keine Auskunft wert.
+      products: officeMode
+        ? productList.map((p) => ({ ...p, created_at: startOfBerlinDay(p.created_at).toISOString() }))
+        : productList,
       // Offene Beträge ehemaliger Mitglieder stehen nur in der Abrechnung.
-      balances: balances.filter((b) => activeIds.has(b.member_id)),
-      cleaning,
-      tasks,
+      // Im Büro-Modus sieht nur die Verwaltung die Stände anderer: Aus einem Stand, der sich
+      // bewegt, ließe sich sonst ablesen, wer gerade getrunken hat.
+      balances: balances.filter(
+        (b) => activeIds.has(b.member_id) && (!officeMode || isAdmin || b.member_id === me.id),
+      ),
+      cleaning: officeMode ? officeCleaning(cleaning, me.id) : cleaning,
+      tasks: officeMode ? officeTasks(tasks, me.id) : tasks,
       live,
       heroes,
       tips,

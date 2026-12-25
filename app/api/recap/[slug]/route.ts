@@ -30,7 +30,9 @@ import { loadMemberContext } from "@/lib/api/context";
 import { isValidSlug } from "@/lib/slug";
 import { buildRecapInput } from "@/lib/recap/aggregate";
 import { defaultRecapRef, enrichRecapCached, isRecapRefAllowed } from "@/lib/recap/cache";
+import { enrichRecapWithFallbacks } from "@/lib/recap/generate";
 import { renderRecapHtml } from "@/lib/recap/template";
+import { officeRecap } from "@/lib/office-mode";
 import { PdfBusyError, renderHtmlToPdf } from "@/lib/recap/pdf";
 import { toPrintView } from "@/lib/recap/print-view";
 import type { RecapPeriod } from "@/lib/recap/types";
@@ -89,8 +91,12 @@ export async function GET(
       ref: refParam,
       appUrl,
     });
-    // Texte höchstens einmal je Kasse, Zeitraum und Tag vom Modell (Kostenbremse).
-    recap = await enrichRecapCached(base, group.id, periodParam, refParam, now);
+    recap =
+      group.office_mode === true
+        ? // Büro-Modus: nur Summen und die eigene Karte, feste Texte statt Sprachmodell.
+          enrichRecapWithFallbacks(officeRecap(base, session.member_id))
+        : // Texte höchstens einmal je Kasse, Zeitraum und Tag vom Modell (Kostenbremse).
+          await enrichRecapCached(base, group.id, periodParam, refParam, now);
   } catch (err) {
     console.error("[recap] Aggregation/Claude failed", err);
     return new NextResponse(

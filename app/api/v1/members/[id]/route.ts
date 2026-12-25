@@ -1,4 +1,4 @@
-import { requireSession, jsonOk, jsonError, ApiError } from "@/lib/api/http";
+import { requireSession, jsonOk, jsonError, ApiError, readJson } from "@/lib/api/http";
 import { saveProfileCore, ProfileSchema } from "@/lib/api/profile";
 import { leaveGroupCore } from "@/lib/api/leave";
 
@@ -12,7 +12,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (id !== session.member_id) {
       throw new ApiError(403, "forbidden", "Nur das eigene Profil darf geändert werden");
     }
-    const body = await req.json();
+    const body = await readJson(req);
     const input = ProfileSchema.parse(body);
     const result = await saveProfileCore(session, input);
     return jsonOk(result);

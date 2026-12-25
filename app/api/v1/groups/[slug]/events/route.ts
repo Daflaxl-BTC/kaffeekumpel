@@ -1,4 +1,4 @@
-import { requireSession, jsonOk, jsonError } from "@/lib/api/http";
+import { requireSession, jsonOk, jsonError, readJson } from "@/lib/api/http";
 import { createEvent, EventInputSchema } from "@/lib/api/events";
 
 export const runtime = "nodejs";
@@ -8,7 +8,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   try {
     const { slug } = await params;
     const session = await requireSession(req, slug);
-    const body = await req.json();
+    const body = await readJson(req);
     const input = EventInputSchema.parse(body);
     await createEvent(session, input);
     return jsonOk({ ok: true }, 201);

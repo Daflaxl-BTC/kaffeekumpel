@@ -1,4 +1,4 @@
-import { jsonOk, jsonError, requireSession } from "@/lib/api/http";
+import { jsonOk, jsonError, requireSession, readJson } from "@/lib/api/http";
 import { setMemberRoleCore } from "@/lib/api/roles";
 import { removeMemberCore } from "@/lib/api/void";
 
@@ -27,7 +27,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ slug: 
   try {
     const { slug, id } = await params;
     const session = await requireSession(req, slug);
-    const body = (await req.json()) as { role?: unknown } | null;
+    const body = (await readJson(req)) as { role?: unknown } | null;
     return jsonOk(await setMemberRoleCore(session, id, body?.role));
   } catch (err) {
     return jsonError(err);

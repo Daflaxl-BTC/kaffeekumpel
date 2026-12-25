@@ -65,6 +65,41 @@ export async function optionalSession(
   }
 }
 
+/** Größte Anfrage, die die Schnittstelle liest. Ein Einkauf hat rund 200 Zeichen. */
+export const MAX_JSON_BYTES = 32 * 1024;
+
+/**
+ * Liest den Anfragekörper als JSON, aber nur bis MAX_JSON_BYTES. Ohne Grenze
+ * ließe sich der Server mit riesigen Listen beschäftigen, noch bevor eine
+ * Anmeldung geprüft ist.
+ */
+export async function readJson(req: Request): Promise<unknown> {
+  const tooLarge = () => new ApiError(413, "payload_too_large", "Die Anfrage ist zu groß.");
+  const declared = Number(req.headers.get("content-length") ?? 0);
+  if (Number.isFinite(declared) && declared > MAX_JSON_BYTES) throw tooLarge();
+  if (!req.body) return JSON.parse("");
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_JSON_BYTES) {
+      await reader.cancel();
+      throw tooLarge();
+    }
+    chunks.push(value);
+  }
+  const all = new Uint8Array(size);
+  let at = 0;
+  for (const c of chunks) {
+    all.set(c, at);
+    at += c.byteLength;
+  }
+  return JSON.parse(new TextDecoder().decode(all));
+}
+
 export function jsonOk(data: unknown, status = 200): NextResponse {
   return NextResponse.json(data, {
     status,
