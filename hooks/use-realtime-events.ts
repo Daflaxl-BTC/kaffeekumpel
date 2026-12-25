@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 
 interface Options {
+  slug: string;
   groupId: string;
   onInsert: (row: Record<string, unknown>) => void;
 }
@@ -11,9 +12,9 @@ interface Options {
 // Token lebt 1h (siehe /api/realtime-token). 10 Minuten Puffer, dann neu.
 const REFRESH_INTERVAL_MS = 50 * 60 * 1000;
 
-async function fetchRealtimeToken(): Promise<string | null> {
+async function fetchRealtimeToken(slug: string): Promise<string | null> {
   try {
-    const res = await fetch("/api/realtime-token", {
+    const res = await fetch(`/api/realtime-token?slug=${encodeURIComponent(slug)}`, {
       credentials: "include",
       cache: "no-store",
     });
@@ -35,7 +36,7 @@ async function fetchRealtimeToken(): Promise<string | null> {
  *
  * Voraussetzung: Realtime für public.events ist in der Publication.
  */
-export function useRealtimeEvents({ groupId, onInsert }: Options) {
+export function useRealtimeEvents({ slug, groupId, onInsert }: Options) {
   const [connected, setConnected] = useState(false);
   const onInsertRef = useRef(onInsert);
   onInsertRef.current = onInsert;
@@ -47,7 +48,7 @@ export function useRealtimeEvents({ groupId, onInsert }: Options) {
     let refreshTimer: ReturnType<typeof setInterval> | null = null;
 
     async function start() {
-      const token = await fetchRealtimeToken();
+      const token = await fetchRealtimeToken(slug);
       if (cancelled) return;
       if (!token) {
         setConnected(false);
@@ -75,7 +76,7 @@ export function useRealtimeEvents({ groupId, onInsert }: Options) {
         });
 
       refreshTimer = setInterval(async () => {
-        const fresh = await fetchRealtimeToken();
+        const fresh = await fetchRealtimeToken(slug);
         if (cancelled || !fresh) return;
         await client.realtime.setAuth(fresh);
       }, REFRESH_INTERVAL_MS);
@@ -88,7 +89,7 @@ export function useRealtimeEvents({ groupId, onInsert }: Options) {
       if (refreshTimer) clearInterval(refreshTimer);
       if (channel) client.removeChannel(channel);
     };
-  }, [groupId]);
+  }, [slug, groupId]);
 
   return { connected };
 }

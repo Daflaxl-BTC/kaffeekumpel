@@ -15,6 +15,7 @@ import {
 import { ApiError, publicErrorMessage } from "@/lib/api/http";
 import { claimTaskCore, completeTaskCore, releaseTaskCore } from "@/lib/api/tasks";
 import { callRoundCore } from "@/lib/api/round";
+import { setMemberRoleCore, type MemberRole } from "@/lib/api/roles";
 import { removeMemberCore, voidEventCore } from "@/lib/api/void";
 import { updateSettingsCore, type SettingsInput } from "@/lib/api/settings";
 import { claimTagCore, createGroupTagCore, releaseGroupTagCore, type GroupTag } from "@/lib/api/tags";
@@ -302,6 +303,23 @@ export async function removeMemberAction(input: { slug: string; memberId: string
     revalidatePath(`/g/${slug}`);
     revalidatePath(`/g/${slug}/settings`);
     return { ok: true, name: res.name };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/** Verwaltung teilen oder zurücknehmen (lib/api/roles.ts). */
+export async function setMemberRoleAction(input: {
+  slug: string;
+  memberId: string;
+  role: MemberRole;
+}): Promise<ActionResult<{ name: string; role: MemberRole }>> {
+  try {
+    const { slug, memberId } = RemoveSchema.parse(input);
+    const res = await setMemberRoleCore(await sessionFor(slug), memberId, input.role);
+    revalidatePath(`/g/${slug}`);
+    revalidatePath(`/g/${slug}/settings`);
+    return { ok: true, ...res };
   } catch (err) {
     return fail(err);
   }

@@ -25,18 +25,19 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
   const isAdmin = ctx.me.role === "admin";
 
   // Nur für die Verwaltung: Wer hat eine E-Mail hinterlegt? Die Adresse selbst verlässt den Server nicht.
-  let accessMembers: { id: string; name: string; has_email: boolean }[] = [];
+  let accessMembers: { id: string; name: string; has_email: boolean; is_admin: boolean }[] = [];
   if (isAdmin) {
     const { data } = await supabaseService()
       .from("members")
-      .select("id, name, email")
+      .select("id, name, email, role")
       .eq("group_id", ctx.group.id)
       .eq("active", true)
       .order("name");
-    accessMembers = ((data ?? []) as { id: string; name: string; email: string | null }[]).map((m) => ({
+    accessMembers = ((data ?? []) as { id: string; name: string; email: string | null; role: string }[]).map((m) => ({
       id: m.id,
       name: m.name,
       has_email: Boolean(m.email && m.email.trim()),
+      is_admin: m.role === "admin",
     }));
   }
 

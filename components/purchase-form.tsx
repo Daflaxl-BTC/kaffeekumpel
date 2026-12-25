@@ -6,6 +6,8 @@ import { showMoment } from "@/components/moments";
 import { Button } from "@/components/ui/button";
 import { addPurchase } from "@/app/g/[slug]/actions";
 import { purchaseOptions } from "@/lib/purchase-categories";
+import { centsToEuroInput, parseEuroToCents } from "@/lib/format";
+import { formatEuro } from "@/lib/utils";
 
 interface Props {
   slug: string;
@@ -27,15 +29,15 @@ export function PurchaseForm({ slug, products, currency }: Props) {
     e.preventDefault();
     const finalProduct = customProduct.trim() || productName.trim();
     if (!finalProduct) return toast.error("Produkt fehlt");
-    const amt = parseFloat(amount.replace(",", "."));
-    if (!Number.isFinite(amt) || amt <= 0)
-      return toast.error("Betrag ungültig");
-    if (amt > 500) return toast.error("Ein Einkauf darf höchstens 500 € betragen.");
+    // Streng lesen: „1.234“ oder „12abc“ dürfen nicht still zu einem anderen Betrag werden.
+    const cents = parseEuroToCents(amount);
+    if (cents === null || cents <= 0) return toast.error("Bitte einen Betrag wie 12,99 eingeben.");
+    if (cents > 50_000) return toast.error("Ein Einkauf darf höchstens 500 € betragen.");
 
     const fd = new FormData();
     fd.set("slug", slug);
     fd.set("productName", finalProduct);
-    fd.set("amountEuro", amt.toString());
+    fd.set("amountEuro", centsToEuroInput(cents).replace(",", "."));
     if (note.trim()) fd.set("note", note.trim());
 
     startTransition(async () => {
@@ -46,13 +48,13 @@ export function PurchaseForm({ slug, products, currency }: Props) {
           return;
         }
         showMoment("purchase", {
-          sub: `${finalProduct} für ${amt.toFixed(2).replace(".", ",")} ${currency === "EUR" ? "€" : currency}. Danke fürs Besorgen!`,
+          sub: `${finalProduct} für ${formatEuro(cents, currency)}. Danke fürs Besorgen!`,
         });
         setCustomProduct("");
         setAmount("");
         setNote("");
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Fehler");
+      } catch {
+        toast.error("Das hat nicht geklappt. Bitte versuch es noch einmal.");
       }
     });
   };
@@ -106,6 +108,7 @@ export function PurchaseForm({ slug, products, currency }: Props) {
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
           placeholder="12,99"
+          aria-label="Betrag in Euro"
           className="col-span-1 w-full min-w-0 rounded-xl bg-crema shadow-[inset_0_1px_2px_rgba(91,58,30,0.18),inset_0_0_0_1px_rgba(166,124,82,0.22)] px-3 py-2 text-sm"
         />
         <input
@@ -113,6 +116,7 @@ export function PurchaseForm({ slug, products, currency }: Props) {
           value={note}
           onChange={(e) => setNote(e.target.value)}
           placeholder="Notiz (optional)"
+          aria-label="Notiz"
           maxLength={200}
           className="col-span-2 sm:col-span-1 w-full min-w-0 rounded-xl bg-crema shadow-[inset_0_1px_2px_rgba(91,58,30,0.18),inset_0_0_0_1px_rgba(166,124,82,0.22)] px-3 py-2 text-sm"
         />

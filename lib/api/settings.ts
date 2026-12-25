@@ -8,6 +8,7 @@ import { supabaseService } from "@/lib/supabase/server";
 import type { SessionPayload } from "@/lib/auth/session";
 import { ApiError } from "@/lib/api/http";
 import { loadMemberContext, requireAdmin, toGroupBlock } from "@/lib/api/context";
+import { periodStart } from "@/lib/api/void";
 import { isSchemaMissing } from "@/lib/db/errors";
 import { seedDefaultTasks } from "@/lib/bounty/seed";
 import type { GroupBlock, GroupRow } from "@/lib/api/types";
@@ -46,6 +47,23 @@ const NEW_COLUMNS: (keyof SettingsInput)[] = [
   "open_join",
 ];
 
+/**
+ * Vor einer Preisänderung: Ältere, noch nicht abgerechnete Kaffees ohne eigenen
+ * Preis bekommen den bisherigen eingetragen. So gilt der neue Preis nur für
+ * Kaffees ab jetzt. Scheitert das, bleibt auch der Preis, wie er war.
+ */
+async function freezeOldCoffeePrices(sb: ReturnType<typeof supabaseService>, group: GroupRow): Promise<void> {
+  const since = await periodStart(group.id, group.created_at);
+  const { error } = await sb
+    .from("events")
+    .update({ cost_cents: group.coffee_price_cents })
+    .eq("group_id", group.id)
+    .eq("type", "coffee")
+    .is("cost_cents", null)
+    .gt("created_at", since.toISOString());
+  if (error) throw new ApiError(500, "db_error", error.message);
+}
+
 export async function updateSettingsCore(session: SessionPayload, raw: unknown): Promise<GroupBlock> {
   const input = SettingsSchema.parse(raw);
   const patch: Record<string, string | number | boolean | null> = {};
@@ -60,6 +78,9 @@ export async function updateSettingsCore(session: SessionPayload, raw: unknown):
   requireAdmin(me);
 
   const sb = supabaseService();
+  if (input.coffee_price_cents !== undefined && input.coffee_price_cents !== group.coffee_price_cents) {
+    await freezeOldCoffeePrices(sb, group);
+  }
   const { data, error } = await sb.from("groups").update(patch).eq("id", group.id).select("*").single();
   if (error || !data) {
     const touchesNew = NEW_COLUMNS.some((k) => k in patch);

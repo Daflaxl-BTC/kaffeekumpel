@@ -6,7 +6,7 @@
 
 import { z } from "zod";
 import { supabaseService } from "@/lib/supabase/server";
-import { generateSlug } from "@/lib/slug";
+import { generateSlug, isValidSlug, normalizeSlug } from "@/lib/slug";
 import { computeCleaningStatus } from "@/lib/cleaning";
 import { siteUrl } from "@/lib/site";
 import { coffeeTimesSentence, parseCoffeeTimes } from "@/lib/calendar/times";
@@ -16,6 +16,7 @@ import { parseCarry, settleWithKasse } from "@/lib/settlement/calculate";
 import type { SessionPayload } from "@/lib/auth/session";
 import { ApiError } from "@/lib/api/http";
 import { loadGroup, toGroupBlock, NOT_A_MEMBER } from "@/lib/api/context";
+import { freeFormerName, nameTaken, UNIQUE_VIOLATION } from "@/lib/api/member-names";
 import { isLiveEvent, loadEventsAfter, normalizeEvent } from "@/lib/api/events-load";
 import { initBountyForNewGroup } from "@/lib/bounty/seed";
 import { listTasks } from "@/lib/bounty/store";
@@ -38,8 +39,8 @@ import type {
 } from "@/lib/api/types";
 
 export const CreateGroupSchema = z.object({
-  groupName: z.string().min(1).max(80),
-  myName: z.string().min(1).max(50),
+  groupName: z.string().trim().min(1).max(80),
+  myName: z.string().trim().min(1).max(50),
   coffeePrice: z.coerce.number().min(0).max(100),
 });
 export type CreateGroupInput = z.infer<typeof CreateGroupSchema>;
@@ -89,10 +90,14 @@ export async function createGroupCore(input: CreateGroupInput): Promise<SessionP
 }
 
 export const JoinSchema = z.object({
-  slug: z.string().min(6).max(6),
+  slug: z
+    .string()
+    .max(20)
+    .transform((v) => normalizeSlug(v))
+    .refine((v) => isValidSlug(v), "Ungültiges Kürzel"),
   mode: z.enum(["existing", "new"]),
   existingMemberId: z.string().uuid().optional(),
-  newName: z.string().min(1).max(50).optional(),
+  newName: z.string().trim().min(1).max(50).optional(),
 });
 export type JoinInput = z.infer<typeof JoinSchema>;
 
@@ -135,13 +140,15 @@ export async function joinGroupCore(input: JoinInput): Promise<SessionPayload> {
     memberId = member.id;
     memberName = member.name;
   } else if (input.mode === "new" && input.newName) {
-    const { data: member, error } = await sb
-      .from("members")
-      .insert({ group_id: group.id, name: input.newName })
-      .select("id, name")
-      .single();
-    if (error?.code === "23505") {
-      throw new ApiError(409, "name_taken", "Diesen Namen gibt es in der Kasse schon. Bitte wähl einen anderen.");
+    const newName = input.newName;
+    const insert = () =>
+      sb.from("members").insert({ group_id: group.id, name: newName }).select("id, name").single();
+    let { data: member, error } = await insert();
+    if (error?.code === UNIQUE_VIOLATION) {
+      // Trägt den Namen nur noch ein entferntes Mitglied, darf er wieder benutzt werden.
+      if (!(await freeFormerName(sb, group.id, newName))) throw nameTaken();
+      ({ data: member, error } = await insert());
+      if (error?.code === UNIQUE_VIOLATION) throw nameTaken();
     }
     if (error || !member) {
       if (error) console.error("[join] Beitritt fehlgeschlagen:", error.code, error.message);

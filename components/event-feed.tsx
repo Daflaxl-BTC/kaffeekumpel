@@ -2,6 +2,7 @@ import { Coffee, Sparkles, Milk, ShoppingBag, BellRing } from "lucide-react";
 import { formatEuro, relativeTimeDE } from "@/lib/utils";
 import { VoidEventButton } from "@/components/void-event-button";
 import { canOfferVoid } from "@/lib/void-rules";
+import { coffeePriceOf } from "@/lib/settlement/calculate";
 
 interface Event {
   id: string;
@@ -92,7 +93,7 @@ function labelFor(
   coffeePriceCents: number,
   currency: string,
 ): string {
-  if (e.type === "coffee") return `hat einen Kaffee getrunken (${formatEuro(coffeePriceCents, currency)})`;
+  if (e.type === "coffee") return `hat einen Kaffee getrunken (${formatEuro(coffeePriceOf(e, coffeePriceCents), currency)})`;
   if (e.type === "round") return "hat zur Kaffeerunde gerufen";
   if (e.type === "cleaning" || e.type === "refill") {
     const title = taskTitle(e.task_id);

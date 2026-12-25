@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { readSessionCookie } from "@/lib/auth/session";
-import { ApiError } from "@/lib/api/http";
+import { ApiError, publicErrorMessage } from "@/lib/api/http";
 import { saveCoffeeTimes } from "@/lib/api/coffee-times";
 import type { CoffeeTime } from "@/lib/calendar/times";
 
@@ -23,7 +23,7 @@ export async function saveCoffeeTimesAction(
     return { ok: true, times: state.times };
   } catch (err) {
     if (err instanceof ZodError) return { ok: false, message: err.issues[0]?.message ?? "Die Eingabe passt nicht." };
-    if (err instanceof ApiError) return { ok: false, message: err.message };
+    if (err instanceof ApiError) return { ok: false, message: publicErrorMessage(err) };
     throw err;
   }
 }

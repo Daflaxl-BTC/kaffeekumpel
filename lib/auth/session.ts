@@ -2,80 +2,74 @@
  * Minimale "Session" für Kaffeekumpel.
  *
  * Statt Magic-Link/OAuth: Wir packen `{ group_id, slug, member_id }` in ein
- * HS256-JWT (via `jose`), signieren mit SESSION_SECRET, legen es als
- * HttpOnly-Cookie mit 90 Tage Ablauf. SameSite=Lax, damit QR→Scan→Beitreten
+ * HS256-JWT (via `jose`), signieren mit SESSION_SECRET und legen es als
+ * HttpOnly-Cookie ab, eines je Kasse. SameSite=Lax, damit QR→Scan→Beitreten
  * auf demselben Gerät funktioniert.
  *
  * Das JWT ist scoped auf den Slug — wer das Cookie auf Gruppe A klaut, kann
- * nicht Gruppe B manipulieren.
+ * nicht Gruppe B manipulieren. Laufzeit und Cookienamen: lib/auth/session-token.ts.
  */
 
-import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import {
+  LAST_SESSION_COOKIE,
+  sessionCookieName,
+  sessionCookieOptions,
+  signSession,
+  verifySessionToken,
+  type SessionPayload,
+} from "@/lib/auth/session-token";
 
-const COOKIE_NAME = "kk_session";
-const MAX_AGE = 60 * 60 * 24 * 90; // 90 Tage
-
-export interface SessionPayload {
-  group_id: string;
-  slug: string;
-  member_id: string;
-  name: string;
-}
-
-function secretKey(): Uint8Array {
-  const secret = process.env.SESSION_SECRET;
-  if (!secret || secret.length < 32) {
-    // Keine Details zur Umgebung in der Meldung: Sie kann bis zum Client durchreichen.
-    throw new Error("SESSION_SECRET fehlt oder ist zu kurz (mindestens 32 Zeichen).");
-  }
-  return new TextEncoder().encode(secret);
-}
-
-export async function signSession(payload: SessionPayload): Promise<string> {
-  return await new SignJWT({ ...payload })
-    .setProtectedHeader({ alg: "HS256" })
-    .setIssuedAt()
-    .setExpirationTime(`${MAX_AGE}s`)
-    .sign(secretKey());
-}
+export { signSession };
+export type { SessionPayload };
 
 export async function verifySession(
   token: string,
   expectedSlug?: string,
+  opts: { app?: boolean } = {},
 ): Promise<SessionPayload | null> {
-  try {
-    const { payload } = await jwtVerify(token, secretKey());
-    const session = payload as unknown as SessionPayload;
-    if (expectedSlug && session.slug !== expectedSlug) return null;
-    return session;
-  } catch {
-    return null;
-  }
+  return (await verifySessionToken(token, expectedSlug, opts))?.session ?? null;
 }
 
 export async function setSessionCookie(payload: SessionPayload): Promise<void> {
   const token = await signSession(payload);
   const cookieStore = await cookies();
-  cookieStore.set(COOKIE_NAME, token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    maxAge: MAX_AGE,
-    path: "/",
-  });
+  const own = sessionCookieName(payload.slug);
+  if (own) cookieStore.set(own, token, sessionCookieOptions());
+  cookieStore.set(LAST_SESSION_COOKIE, token, sessionCookieOptions());
 }
 
-export async function readSessionCookie(
-  expectedSlug?: string,
-): Promise<SessionPayload | null> {
+/**
+ * Anmeldung aus dem Cookie. Mit `expectedSlug` die dieser Kasse, sonst die der
+ * zuletzt betretenen; gibt es die nicht mehr, irgendeine gültige.
+ */
+export async function readSessionCookie(expectedSlug?: string): Promise<SessionPayload | null> {
   const cookieStore = await cookies();
-  const token = cookieStore.get(COOKIE_NAME)?.value;
-  if (!token) return null;
-  return verifySession(token, expectedSlug);
+  if (expectedSlug) {
+    const own = sessionCookieName(expectedSlug);
+    for (const name of [own, LAST_SESSION_COOKIE]) {
+      const token = name ? cookieStore.get(name)?.value : undefined;
+      const session = token ? await verifySession(token, expectedSlug) : null;
+      if (session) return session;
+    }
+    return null;
+  }
+  const last = cookieStore.get(LAST_SESSION_COOKIE)?.value;
+  const session = last ? await verifySession(last) : null;
+  if (session) return session;
+  for (const c of cookieStore.getAll()) {
+    if (!c.name.startsWith(`${LAST_SESSION_COOKIE}_`)) continue;
+    const other = await verifySession(c.value);
+    if (other) return other;
+  }
+  return null;
 }
 
-export async function clearSessionCookie(): Promise<void> {
+/** Meldet dieses Gerät von einer Kasse ab. Andere Kassen bleiben angemeldet. */
+export async function clearSessionCookie(slug: string): Promise<void> {
   const cookieStore = await cookies();
-  cookieStore.delete(COOKIE_NAME);
+  const own = sessionCookieName(slug);
+  if (own) cookieStore.delete(own);
+  const last = cookieStore.get(LAST_SESSION_COOKIE)?.value;
+  if (last && (await verifySession(last, slug))) cookieStore.delete(LAST_SESSION_COOKIE);
 }

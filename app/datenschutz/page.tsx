@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { privacyHostingText, vercelAnalyticsEnabled } from "@/lib/hosting";
-import { AMAZON_DISCLOSURE, SPONSORED_LABEL, getPublicRecommendations } from "@/lib/affiliate";
+import { AMAZON_DISCLOSURE, SPONSORED_LABEL, getPublicRecommendations, type AffiliateEnv } from "@/lib/affiliate";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { SiteFooter } from "@/components/marketing/site-footer";
 
@@ -44,13 +44,17 @@ export default function DatenschutzPage() {
   const recs = getPublicRecommendations();
   const awinTracked = recs.some((r) => r.partner === "roastmarket" && r.sponsored);
   const amazonTracked = recs.some((r) => r.partner === "amazon" && r.sponsored);
+  // Trägt auch die App den Partnertag (AMAZON_TAG_IN_APP)? Der Text muss dem Verhalten folgen.
+  const amazonTrackedInApp = getPublicRecommendations(process.env as AffiliateEnv, "app").some(
+    (r) => r.partner === "amazon" && r.sponsored,
+  );
   return (
     <>
     <SiteHeader current="recht" />
     <main className="px-5 pt-10 sm:px-8 sm:pt-16 max-w-2xl mx-auto text-espresso [&_a]:underline-offset-4 [&_code]:rounded [&_code]:bg-hafer [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-[0.9em]">
       <h1 className="kk-h2 mb-2">Datenschutzerklärung</h1>
       <p className="text-sm text-roest mb-8">
-        Stand: {hosting.stand}. Abschnitt {nr(8)} sowie Abschnitte {nr(10)} bis {nr(12)} ergänzt am 13. Dezember 2026, Abschnitt 2 um die Anmeldung per Code und Abschnitt {nr(10)} um das Amazon EU-Partnerprogramm ergänzt am 19. Dezember 2026, Abschnitte {nr(6)} und {nr(8)} um Jahresrückblick, Storno und Missbrauchsschutz ergänzt am 20. Dezember 2026.
+        Stand: {hosting.stand}. Abschnitt {nr(8)} sowie Abschnitte {nr(10)} bis {nr(12)} ergänzt am 13. Dezember 2026, Abschnitt 2 um die Anmeldung per Code und Abschnitt {nr(10)} um das Amazon EU-Partnerprogramm ergänzt am 19. Dezember 2026, Abschnitte {nr(6)} und {nr(8)} um Jahresrückblick, Storno und Missbrauchsschutz ergänzt am 20. Dezember 2026, Abschnitt 3 (Cookies) und die Angaben zu Amazon-Links in der App in Abschnitt {nr(10)} aktualisiert am 25. Dezember 2026.
       </p>
 
       <section className="space-y-8 leading-relaxed">
@@ -106,17 +110,19 @@ export default function DatenschutzPage() {
           </p>
         </Abschnitt>
 
-        <Abschnitt titel="3. Cookie">
+        <Abschnitt titel="3. Cookies">
           <p>
-            Damit ihr nicht bei jedem Besuch erneut beitreten müsst, setzt Kaffeekumpel ein einziges
-            Cookie namens <code>kk_session</code>. Es enthält in signierter Form den Gruppencode und eure
-            Mitglieds-Kennung, ist für Skripte nicht lesbar und läuft nach 90 Tagen ab. Es ist für den
-            Dienst unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG); eine Einwilligung ist dafür nicht
-            nötig. Weitere Cookies und Werbewerkzeuge setzen wir nicht ein
+            Damit ihr nicht bei jedem Besuch erneut beitreten müsst, setzt Kaffeekumpel je Kasse ein
+            Cookie (<code>kk_session_</code> und das Kürzel der Kasse) sowie eines für die zuletzt besuchte
+            Kasse (<code>kk_session</code>). Sie enthalten in signierter Form den Gruppencode, eure
+            Mitglieds-Kennung und euren Namen in der Gruppe, sind für Skripte nicht lesbar und laufen 90 Tage
+            nach eurem letzten Besuch ab. In der App liegt dieselbe Anmeldung im Schlüsselbund eures Geräts
+            und gilt höchstens 400 Tage. Beides ist für den Dienst unbedingt erforderlich (§ 25 Abs. 2 Nr. 2
+            TDDDG); eine Einwilligung ist dafür nicht nötig. Weitere Cookies und Werbewerkzeuge setzen wir nicht ein
             {analytics ? "; zur cookielosen Reichweitenmessung siehe Abschnitt 5." : "."}
           </p>
           <p>
-            Nur während ihr ein Schild für die Maschine einrichtet, kommt für höchstens zwei Stunden ein zweites, ebenfalls
+            Nur während ihr ein Schild für die Maschine einrichtet, kommt für höchstens zwei Stunden ein weiteres, ebenfalls
             technisch notwendiges Cookie hinzu (<code>kk_pending_tag</code>, siehe Abschnitt {nr(12)}).
           </p>
         </Abschnitt>
@@ -251,10 +257,12 @@ export default function DatenschutzPage() {
           )}
           {amazonTracked && (
             <p>
-              Links zu Amazon auf dieser Website enthalten unsere Partnerkennung (Amazon EU-Partnerprogramm). Anbieter
+              Links zu Amazon {amazonTrackedInApp ? "auf dieser Website und in der iOS-App" : "auf dieser Website"}{" "}
+              enthalten unsere Partnerkennung (Amazon EU-Partnerprogramm). Anbieter
               ist die Amazon Europe Core S.à r.l., 38 avenue John F. Kennedy, L-1855 Luxemburg. Amazon setzt auf seiner
-              Seite eigene Cookies, um einen Kauf unserer Empfehlung zuzuordnen. Wir erfahren nicht, wer gekauft hat. In
-              der iOS-App führen Amazon-Links bis auf Weiteres ohne Partnerkennung zum Händler. {AMAZON_DISCLOSURE}
+              Seite eigene Cookies, um einen Kauf unserer Empfehlung zuzuordnen. Wir erfahren nicht, wer gekauft hat.{" "}
+              {!amazonTrackedInApp && "In der iOS-App führen Amazon-Links bis auf Weiteres ohne Partnerkennung zum Händler. "}
+              {AMAZON_DISCLOSURE}
             </p>
           )}
           <p>

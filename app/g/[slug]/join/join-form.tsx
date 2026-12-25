@@ -23,8 +23,10 @@ const fieldClass =
 export function JoinForm({ slug, members, tap = false, initialMemberId, initialCode }: Props) {
   const router = useRouter();
   const linked = members.find((m) => m.id === initialMemberId);
-  const [mode, setMode] = useState<"existing" | "new">(members.length > 0 ? "existing" : "new");
-  const [selectedId, setSelectedId] = useState<string>(linked?.id ?? members[0]?.id ?? "");
+  // Wer den QR-Code scannt, ist meist zum ersten Mal da. Früher war die erste Person der Liste
+  // vorausgewählt: Neue tippten auf „Weiter“ und lösten für eine Kollegin einen Anmeldecode aus.
+  const [mode, setMode] = useState<"existing" | "new">(linked ? "existing" : "new");
+  const [selectedId, setSelectedId] = useState<string>(linked?.id ?? "");
   const [newName, setNewName] = useState("");
   const [pending, startTransition] = useTransition();
 
@@ -170,43 +172,6 @@ export function JoinForm({ slug, members, tap = false, initialMemberId, initialC
       onSubmit={submit}
       className="space-y-5 bg-papier rounded-3xl p-6 shadow-warm"
     >
-      {members.length > 0 && (
-        <>
-          <label className="flex items-start gap-3 cursor-pointer">
-            <input
-              type="radio"
-              name="mode"
-              value="existing"
-              checked={mode === "existing"}
-              onChange={() => setMode("existing")}
-              className="mt-1.5"
-            />
-            <div className="flex-1">
-              <div className="font-medium text-espresso">
-                Ich bin einer von denen
-              </div>
-              <div className="text-sm text-roest mb-2">
-                Wähl dich aus der Liste.
-              </div>
-              <select
-                disabled={mode !== "existing"}
-                value={selectedId}
-                onChange={(e) => setSelectedId(e.target.value)}
-                className={fieldClass}
-              >
-                {members.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </label>
-
-          <div className="" />
-        </>
-      )}
-
       <label className="flex items-start gap-3 cursor-pointer">
         <input
           type="radio"
@@ -229,11 +194,52 @@ export function JoinForm({ slug, members, tap = false, initialMemberId, initialC
             maxLength={50}
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
-            placeholder="Max"
+            placeholder="Dein Vorname"
+            aria-label="Dein Name"
             className={fieldClass}
           />
         </div>
       </label>
+
+      {members.length > 0 && (
+        <>
+          <label className="flex items-start gap-3 cursor-pointer">
+            <input
+              type="radio"
+              name="mode"
+              value="existing"
+              checked={mode === "existing"}
+              onChange={() => setMode("existing")}
+              className="mt-1.5"
+            />
+            <div className="flex-1">
+              <div className="font-medium text-espresso">
+                Ich bin schon dabei
+              </div>
+              <div className="text-sm text-roest mb-2">
+                Neues Gerät oder abgemeldet? Wähl deinen Namen.
+              </div>
+              <select
+                disabled={mode !== "existing"}
+                value={selectedId}
+                onChange={(e) => setSelectedId(e.target.value)}
+                className={fieldClass}
+                aria-label="Dein Name in der Kasse"
+              >
+                <option value="" disabled>
+                  Bitte wählen
+                </option>
+                {members.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </label>
+
+        </>
+      )}
 
       <Button
         type="submit"

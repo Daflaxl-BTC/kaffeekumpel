@@ -19,8 +19,8 @@ export function FinalizeButton({ slug, holderId }: { slug: string; holderId?: st
         if (res.ok) toast.success("Abrechnung abgeschlossen");
         else toast.error(res.message);
         setOpen(false);
-      } catch (e) {
-        toast.error(e instanceof Error ? e.message : "Das hat nicht geklappt.");
+      } catch {
+        toast.error("Das hat nicht geklappt. Bitte versuch es noch einmal.");
       }
     });
   };

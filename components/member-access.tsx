@@ -4,12 +4,12 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { createAccessCodeAction, removeMemberAction, saveSettingsAction } from "@/app/g/[slug]/actions";
+import { createAccessCodeAction, removeMemberAction, saveSettingsAction, setMemberRoleAction } from "@/app/g/[slug]/actions";
 
 interface Props {
   slug: string;
   openJoin: boolean;
-  members: { id: string; name: string; has_email: boolean }[];
+  members: { id: string; name: string; has_email: boolean; is_admin: boolean }[];
   /** Eigenes Mitglied: sich selbst entfernt man über „Kasse verlassen“. */
   meId: string;
 }
@@ -38,6 +38,21 @@ export function MemberAccess({ slug, openJoin, members, meId }: Props) {
       }
     });
   };
+
+  const setRole = (memberId: string, role: "admin" | "member") => {
+    if (pending) return;
+    startTransition(async () => {
+      const res = await setMemberRoleAction({ slug, memberId, role });
+      if (res.ok) {
+        toast.success(role === "admin" ? `${res.name} verwaltet die Kasse jetzt mit.` : `${res.name} verwaltet die Kasse nicht mehr.`);
+        router.refresh();
+      } else {
+        toast.error(res.message);
+      }
+    });
+  };
+
+  const adminCount = members.filter((m) => m.is_admin).length;
 
   const create = (memberId: string) => {
     if (pending) return;
@@ -109,17 +124,27 @@ export function MemberAccess({ slug, openJoin, members, meId }: Props) {
         bleiben für Abrechnung und Jahresrückblick erhalten; falsche Buchungen storniert ihr im Verlauf.
       </p>
 
+      {adminCount < 2 && members.length > 1 && (
+        <p className="mt-3 rounded-2xl bg-crema p-4 text-sm text-espresso">
+          Die Kasse hat nur eine Verwaltung. Ernenne eine zweite Person, damit Abrechnung und Zugangscodes auch im
+          Urlaub funktionieren.
+        </p>
+      )}
+
       <ul className="mt-4 divide-y divide-holz-200">
         {members.map((m) => (
-          <li key={m.id} className="flex items-center justify-between gap-3 py-2.5">
+          <li key={m.id} className="grid gap-2 py-3">
             <div className="min-w-0">
-              <p className="truncate font-medium text-espresso">{m.name}</p>
+              <p className="font-medium text-espresso [overflow-wrap:anywhere]">
+                {m.name}
+                {m.is_admin && <span className="ml-2 text-xs font-semibold text-roest">Verwaltung</span>}
+              </p>
               <p className="text-xs text-roest">
                 {m.has_email ? "E-Mail hinterlegt, Code kommt per E-Mail" : "Keine E-Mail hinterlegt"}
               </p>
             </div>
             {removing === m.id ? (
-              <div className="flex shrink-0 items-center gap-1.5" role="group" aria-label={`${m.name} entfernen bestätigen`}>
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={`${m.name} entfernen bestätigen`}>
                 <Button type="button" size="sm" variant="danger" loading={pending} onClick={() => remove(m.id)}>
                   Entfernen
                 </Button>
@@ -128,10 +153,21 @@ export function MemberAccess({ slug, openJoin, members, meId }: Props) {
                 </Button>
               </div>
             ) : (
-              <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
+              <div className="flex flex-wrap gap-1.5">
                 <Button type="button" size="sm" variant="secondary" disabled={pending} onClick={() => create(m.id)}>
-                  Zugangscode erzeugen
+                  Zugangscode
                 </Button>
+                {!m.is_admin ? (
+                  <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => setRole(m.id, "admin")}>
+                    Zur Verwaltung
+                  </Button>
+                ) : (
+                  adminCount > 1 && (
+                    <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => setRole(m.id, "member")}>
+                      {m.id === meId ? "Verwaltung abgeben" : "Verwaltung entziehen"}
+                    </Button>
+                  )
+                )}
                 {m.id !== meId && (
                   <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => setRemoving(m.id)}>
                     Entfernen

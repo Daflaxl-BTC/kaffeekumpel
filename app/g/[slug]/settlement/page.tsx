@@ -43,6 +43,7 @@ export default async function SettlementPage({
   const view = presentPeriod(period, session.member_id, openDebts);
   const { balances, transfers, kasse } = view;
   const isAdmin = view.is_admin;
+  const creditSum = balances.reduce((sum, b) => sum + Math.max(0, b.balance_cents), 0);
 
   return (
     <main className="min-h-screen max-w-2xl mx-auto px-4 pt-6 pb-24">
@@ -60,6 +61,7 @@ export default async function SettlementPage({
             day: "numeric",
             month: "short",
             year: "numeric",
+            timeZone: "Europe/Berlin",
           })}
         </p>
       </div>
@@ -146,7 +148,9 @@ export default async function SettlementPage({
         {transfers.length === 0 ? (
           <Card>
             <p className="text-sm text-roest">
-              Alles ausgeglichen. Nichts zu überweisen.
+              {creditSum > 0
+                ? `Gerade schuldet niemand etwas. Das Guthaben von ${formatEuro(creditSum, group.currency)} bleibt stehen und wird mit den nächsten Kaffees verrechnet.`
+                : "Alles ausgeglichen. Nichts zu überweisen."}
             </p>
           </Card>
         ) : (

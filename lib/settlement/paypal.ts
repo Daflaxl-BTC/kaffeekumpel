@@ -26,14 +26,15 @@ export interface PaypalLinkInput {
 }
 
 /**
- * Normalisiert einen Handle: entfernt Leerzeichen, führende "@" oder URL-Prefix.
+ * Normalisiert einen Handle: entfernt Leerzeichen, führende "@" oder die Adresse
+ * davor. PayPal teilt beide Formen: paypal.me/<name> und www.paypal.com/paypalme/<name>.
  */
 export function normalizePaypalHandle(input: string): string {
   return input
     .trim()
-    .replace(/^https?:\/\/(www\.)?paypal\.me\//i, "")
+    .replace(/^(https?:\/\/)?(www\.)?(paypal\.me|paypal\.com\/(?:[a-z]{2}\/)?paypalme)\//i, "")
     .replace(/^@/, "")
-    .replace(/\/.*$/, "");
+    .replace(/[/?#].*$/, "");
 }
 
 export function buildPaypalMeLink({

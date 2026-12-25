@@ -151,7 +151,7 @@ export function GroupSettingsForm({ group }: Props) {
           onChange={(e) => setPrice(e.target.value)}
           className={inputClass}
         />
-        <p className={hintClass}>Gilt für alle Kaffees, die noch nicht abgerechnet sind.</p>
+        <p className={hintClass}>Gilt ab dem nächsten Kaffee. Schon eingetragene behalten ihren Preis.</p>
         <Button type="button" size="md" className="mt-3 min-h-[44px]" loading={pending} onClick={savePrice}>
           Preis speichern
         </Button>

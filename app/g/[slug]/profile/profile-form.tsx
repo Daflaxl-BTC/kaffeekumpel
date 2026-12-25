@@ -36,16 +36,20 @@ export function ProfileForm({
 
     startTransition(async () => {
       try {
-        await saveProfile(slug, {
+        const res = await saveProfile(slug, {
           name: name.trim(),
           email: email.trim(),
           paypalHandle: paypal.trim(),
         });
+        if (!res.ok) {
+          toast.error(res.message);
+          return;
+        }
         toast.success("Gespeichert");
         setJustSaved(true);
         setTimeout(() => setJustSaved(false), 2000);
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Fehler");
+      } catch {
+        toast.error("Das hat nicht geklappt. Bitte versuch es noch einmal.");
       }
     });
   }
@@ -89,18 +93,21 @@ export function ProfileForm({
         </p>
       </Field>
 
-      <Field label="PayPal-Handle">
+      <Field label="PayPal.Me-Name">
         <input
           name="paypalHandle"
           value={paypal}
           onChange={(e) => setPaypal(e.target.value)}
-          maxLength={40}
-          placeholder="felixbredl (ohne @)"
+          maxLength={120}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          placeholder="deinname"
           className="w-full rounded-xl bg-crema shadow-[inset_0_1px_2px_rgba(91,58,30,0.18),inset_0_0_0_1px_rgba(166,124,82,0.22)] px-4 py-3 focus:outline-none focus:border-nuss focus:ring-2 focus:ring-nuss/25 transition-colors"
         />
         <p className="mt-1.5 text-xs text-roest">
-          Ohne @, nur der Teil nach paypal.me/. Nötig, damit andere dir
-          direkt was überweisen können.
+          Der Teil nach paypal.me/, oder füg einfach den ganzen Link ein. Damit
+          können dir andere direkt den richtigen Betrag überweisen.
         </p>
       </Field>
 

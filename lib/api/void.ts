@@ -24,7 +24,7 @@ import { decideVoid, type VoidCandidate } from "@/lib/void-rules";
 const NOT_READY = "Das Stornieren ist gleich verfügbar. Bitte versuch es später noch einmal.";
 
 /** Beginn des laufenden Zeitraums: Ende der letzten Abrechnung, sonst Gründung der Kasse. */
-async function periodStart(groupId: string, groupCreatedAt: string): Promise<Date> {
+export async function periodStart(groupId: string, groupCreatedAt: string): Promise<Date> {
   const { data } = await supabaseService()
     .from("settlements")
     .select("covered_to")

@@ -12,31 +12,33 @@ import { assertActiveMember } from "@/lib/api/context";
  * Auth: Bearer-Token (App) oder Session-Cookie (Web) eines aktiven Mitglieds. Sonst → 401.
  * Ohne SUPABASE_JWT_SECRET → 500.
  *
- * Rate-Limit: 6 Requests pro Minute pro IP (in-memory, Best-Effort pro
- * Lambda-Instanz). Kein harter DoS-Schutz, nur ein Bremspedal gegen
- * aus-Versehen-Loops im Browser.
+ * ?slug=<Kürzel>: für welche Kasse. Nötig, seit ein Browser in mehreren Kassen
+ * angemeldet sein kann; ohne Angabe gilt die zuletzt betretene.
+ *
+ * Rate-Limit: 12 Requests pro Minute pro Mitglied (in-memory, Best-Effort pro
+ * Lambda-Instanz). Bewusst nicht je IP: Ein Büro teilt sich eine Adresse, und
+ * schon das siebte Gerät in der Minute blieb sonst ohne Live-Anzeige. Grobe
+ * Lasten je IP bremst die Firewall des Hosters.
  */
 
 export const runtime = "nodejs";
 
 const TOKEN_TTL_SECONDS = 60 * 60; // 1h
 const RATE_LIMIT_WINDOW_MS = 60_000;
-const RATE_LIMIT_MAX = 6;
+const RATE_LIMIT_MAX = 12;
 
 type Bucket = { count: number; windowStart: number };
 const buckets = new Map<string, Bucket>();
 
-function clientIp(req: NextRequest): string {
-  const fwd = req.headers.get("x-forwarded-for");
-  if (fwd) return fwd.split(",")[0]!.trim();
-  return req.headers.get("x-real-ip") ?? "unknown";
-}
-
-function rateLimited(ip: string): boolean {
+function rateLimited(memberId: string): boolean {
   const now = Date.now();
-  const bucket = buckets.get(ip);
+  // Abgelaufene Zähler wegräumen, damit die Liste in langlebigen Instanzen nicht wächst.
+  if (buckets.size > 1000) {
+    for (const [key, b] of buckets) if (now - b.windowStart > RATE_LIMIT_WINDOW_MS) buckets.delete(key);
+  }
+  const bucket = buckets.get(memberId);
   if (!bucket || now - bucket.windowStart > RATE_LIMIT_WINDOW_MS) {
-    buckets.set(ip, { count: 1, windowStart: now });
+    buckets.set(memberId, { count: 1, windowStart: now });
     return false;
   }
   bucket.count += 1;
@@ -54,14 +56,13 @@ function jwtSecret(): Uint8Array {
 }
 
 export async function GET(req: NextRequest) {
-  const ip = clientIp(req);
-  if (rateLimited(ip)) {
-    return NextResponse.json({ error: "rate_limited" }, { status: 429 });
-  }
-
-  const session = await optionalSession(req);
+  const slug = req.nextUrl.searchParams.get("slug") ?? undefined;
+  const session = await optionalSession(req, slug);
   if (!session) {
     return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
+  }
+  if (rateLimited(session.member_id)) {
+    return NextResponse.json({ error: "rate_limited" }, { status: 429, headers: { "Retry-After": "60" } });
   }
   // Wer die Kasse verlassen hat, bekommt keinen Zugang mehr zum Live-Kanal.
   try {

@@ -41,7 +41,7 @@ export default async function ProfilePage({
         Mein Bereich
       </h1>
       <p className="text-sm text-roest mb-6">
-        Name, E-Mail und PayPal-Handle für die Abrechnung.
+        Name, E-Mail und PayPal.Me-Name für die Abrechnung.
       </p>
 
       <ProfileForm

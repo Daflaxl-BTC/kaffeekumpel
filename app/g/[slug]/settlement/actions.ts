@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { readSessionCookie } from "@/lib/auth/session";
 import { finalizeSettlementCore, markDebtPaidCore } from "@/lib/api/settlement";
-import { ApiError } from "@/lib/api/http";
+import { ApiError, publicErrorMessage } from "@/lib/api/http";
 
 const FinalizeSchema = z.object({
   slug: z.string().min(6).max(6),
@@ -27,7 +27,7 @@ export async function finalizeSettlement(formData: FormData) {
     if (err instanceof ApiError) {
       // Hat jemand anderes gerade abgeschlossen, zeigt die neu geladene Seite das Ergebnis.
       if (err.code === "already_settled") revalidatePath(`/g/${input.slug}/settlement`);
-      return { ok: false as const, message: err.message };
+      return { ok: false as const, message: publicErrorMessage(err) };
     }
     throw err;
   }
@@ -52,7 +52,7 @@ export async function markDebtAsPaid(input: { slug: string; debtId: string }) {
     await markDebtPaidCore(session, debtId);
   } catch (err) {
     // Server-Actions geben in der Produktion keine Fehlertexte weiter; deshalb als Rückgabewert.
-    if (err instanceof ApiError) return { ok: false as const, message: err.message };
+    if (err instanceof ApiError) return { ok: false as const, message: publicErrorMessage(err) };
     throw err;
   }
 
