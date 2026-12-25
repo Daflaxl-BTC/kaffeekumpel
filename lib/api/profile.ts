@@ -10,11 +10,12 @@ import { normalizePaypalHandle, isValidPaypalHandle } from "@/lib/settlement/pay
 import type { SessionPayload } from "@/lib/auth/session";
 import { ApiError } from "@/lib/api/http";
 import { NOT_A_MEMBER } from "@/lib/api/context";
+import { freeFormerName, nameTaken, UNIQUE_VIOLATION } from "@/lib/api/member-names";
 
 export const ProfileSchema = z.object({
-  name: z.string().min(1).max(50),
-  email: z.string().email().optional().or(z.literal("")),
-  paypalHandle: z.string().max(40).optional().or(z.literal("")),
+  name: z.string().trim().min(1).max(50),
+  email: z.string().trim().email().optional().or(z.literal("")),
+  paypalHandle: z.string().trim().max(120).optional().or(z.literal("")),
 });
 export type ProfileInput = z.infer<typeof ProfileSchema>;
 
@@ -35,7 +36,13 @@ export function buildProfilePatch(parsed: ProfileInput): ProfilePatch {
   if (parsed.paypalHandle !== undefined) {
     const handle = parsed.paypalHandle ? normalizePaypalHandle(parsed.paypalHandle) : "";
     if (handle && !isValidPaypalHandle(handle)) {
-      throw new ApiError(422, "invalid_paypal_handle", "Ungültiger PayPal-Handle (nur Buchstaben/Zahlen, max 20).");
+      throw new ApiError(
+        422,
+        "invalid_paypal_handle",
+        parsed.paypalHandle?.includes("@") && !parsed.paypalHandle.trim().startsWith("@")
+          ? "Das ist eine E-Mail-Adresse. Gebraucht wird dein PayPal.Me-Name, also der Teil nach paypal.me/."
+          : "Der PayPal.Me-Name hat höchstens 20 Buchstaben und Ziffern, ohne Leer- oder Sonderzeichen.",
+      );
     }
     patch.paypal_handle = handle || null;
   }
@@ -49,13 +56,20 @@ export async function saveProfileCore(
   const patch = buildProfilePatch(ProfileSchema.parse(input));
 
   const sb = supabaseService();
-  const { data, error } = await sb
-    .from("members")
-    .update(patch)
-    .eq("id", session.member_id)
-    .eq("active", true)
-    .select("name, email, paypal_handle")
-    .maybeSingle();
+  const update = () =>
+    sb
+      .from("members")
+      .update(patch)
+      .eq("id", session.member_id)
+      .eq("active", true)
+      .select("name, email, paypal_handle")
+      .maybeSingle();
+  let { data, error } = await update();
+  if (error?.code === UNIQUE_VIOLATION) {
+    if (!(await freeFormerName(sb, session.group_id, patch.name))) throw nameTaken();
+    ({ data, error } = await update());
+    if (error?.code === UNIQUE_VIOLATION) throw nameTaken();
+  }
   if (error) throw new ApiError(500, "db_error", error.message);
   if (!data) throw new ApiError(401, "unauthenticated", NOT_A_MEMBER);
 

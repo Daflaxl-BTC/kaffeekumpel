@@ -11,6 +11,8 @@ export const FORECAST_WINDOW_DAYS = 14;
 export const DEFAULT_GRAMS_PER_CUP = 8;
 export const DEFAULT_PACKAGE_GRAMS = 1000;
 export const LOW_DAYS_THRESHOLD = 5;
+/** Darüber nennen wir keine Tageszahl mehr. */
+export const LONG_DAYS_THRESHOLD = 60;
 
 const DAY_MS = 86_400_000;
 
@@ -136,5 +138,7 @@ export function forecastSentence(f: BeanForecast): string | null {
   if (f.days_left === null) return null;
   if (f.days_left === 0) return "Die Bohnen reichen rechnerisch nur noch für heute.";
   if (f.days_left === 1) return "Bohnen reichen noch etwa einen Tag.";
+  // Bei wenigen Buchungen käme sonst „noch etwa 1750 Tage“ heraus: genau gerechnet, aber unsinnig.
+  if (f.days_left > LONG_DAYS_THRESHOLD) return "Die Bohnen reichen voraussichtlich länger als zwei Monate.";
   return `Bohnen reichen noch etwa ${f.days_left} Tage.`;
 }

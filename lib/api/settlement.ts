@@ -146,6 +146,9 @@ export function presentOpenDebts(rows: DebtRow[], members: DebtMember[], currenc
   });
 }
 
+/** So viele Mitglieder je Abfrage: Alle Kennungen auf einmal sprengen ab gut 400 Mitgliedern die Adresslänge. */
+const DEBT_MEMBER_CHUNK = 100;
+
 /**
  * Offene Überweisungen einer Kasse. Mitglieder gehören immer zu genau einer
  * Kasse, deshalb genügt der Filter über die zahlende Person.
@@ -156,14 +159,26 @@ export async function loadOpenDebts(
   currency: GroupRow["currency"],
 ): Promise<OpenDebt[]> {
   if (members.length === 0) return [];
-  const { data, error } = await sb
-    .from("debts")
-    .select("id, from_member_id, to_member_id, amount_cents, created_at")
-    .eq("status", "open")
-    .in("from_member_id", members.map((m) => m.id))
-    .order("created_at", { ascending: true });
-  if (error) throw new ApiError(500, "db_error", error.message);
-  return presentOpenDebts((data ?? []) as DebtRow[], members, currency);
+  const ids = members.map((m) => m.id);
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += DEBT_MEMBER_CHUNK) chunks.push(ids.slice(i, i + DEBT_MEMBER_CHUNK));
+  const results = await Promise.all(
+    chunks.map((chunk) =>
+      sb
+        .from("debts")
+        .select("id, from_member_id, to_member_id, amount_cents, created_at")
+        .eq("status", "open")
+        .in("from_member_id", chunk)
+        .order("created_at", { ascending: true }),
+    ),
+  );
+  const rows: DebtRow[] = [];
+  for (const { data, error } of results) {
+    if (error) throw new ApiError(500, "db_error", error.message);
+    rows.push(...((data ?? []) as DebtRow[]));
+  }
+  rows.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id.localeCompare(b.id));
+  return presentOpenDebts(rows, members, currency);
 }
 
 /** Summe dessen, was ein Mitglied aus abgeschlossenen Abrechnungen noch zu überweisen hat. */

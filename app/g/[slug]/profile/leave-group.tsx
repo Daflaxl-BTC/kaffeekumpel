@@ -29,7 +29,7 @@ export function LeaveGroup({ slug, groupName, blockers, creditCents, currency }:
       } catch (err) {
         // redirect() aus der Server-Action meldet sich als Fehler; den nicht anzeigen.
         if (err && typeof err === "object" && "digest" in err && String(err.digest).startsWith("NEXT_REDIRECT")) throw err;
-        toast.error(err instanceof Error ? err.message : "Das hat nicht geklappt.");
+        toast.error("Das hat nicht geklappt. Bitte versuch es noch einmal.");
       }
     });
   }
@@ -61,7 +61,7 @@ export function LeaveGroup({ slug, groupName, blockers, creditCents, currency }:
         </div>
       ) : !open ? (
         <Button type="button" variant="secondary" className="mt-4 w-full" onClick={() => setOpen(true)}>
-          Kasse verlassen und meine Daten löschen
+          Kasse verlassen
         </Button>
       ) : (
         <div className="mt-4 rounded-xl bg-crema p-4">

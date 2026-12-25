@@ -94,9 +94,8 @@ export async function GET(
   } catch (err) {
     console.error("[recap] Aggregation/Claude failed", err);
     return new NextResponse(
-      "Recap konnte nicht generiert werden: " +
-        (err instanceof Error ? err.message : "unbekannter Fehler"),
-      { status: 500 },
+      "Der Rückblick konnte gerade nicht erstellt werden. Bitte versuch es gleich noch einmal.",
+      { status: 500, headers: { "Content-Type": "text/plain; charset=utf-8" } },
     );
   }
 

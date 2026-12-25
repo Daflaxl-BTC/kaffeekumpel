@@ -40,7 +40,7 @@ export async function requireSession(
 ): Promise<SessionPayload> {
   const token = bearerFromHeader(req);
   if (token) {
-    const session = await verifySession(token, expectedSlug);
+    const session = await verifySession(token, expectedSlug, { app: true });
     if (!session) throw new ApiError(401, "unauthenticated", "Ungültiges oder abgelaufenes Token");
     return session;
   }
@@ -74,6 +74,16 @@ export function jsonOk(data: unknown, status = 200): NextResponse {
 
 /** Allgemeine Meldung für interne Fehler. Details gehören ins Log, nicht zum Client. */
 export const GENERIC_ERROR_MESSAGE = "Das hat gerade nicht geklappt. Bitte versuch es noch einmal.";
+
+/** Meldung bei ungültiger Eingabe. Welche Felder es sind, steht maschinenlesbar in `fields`. */
+export const INVALID_INPUT_MESSAGE = "Bitte prüf deine Eingaben.";
+
+/** Namen der beanstandeten Felder aus einem ZodError, ohne Eingabewerte. */
+function invalidFields(err: Error): string[] {
+  const issues = (err as { issues?: { path?: (string | number)[] }[] }).issues;
+  if (!Array.isArray(issues)) return [];
+  return [...new Set(issues.map((i) => (i.path ?? []).join(".")).filter((p) => p.length > 0))];
+}
 
 /** Codes, deren Meldung rohe Datenbank- oder Systemtexte tragen kann. */
 const INTERNAL_CODES = new Set(["db_error", "server_error", "settlement_failed"]);
@@ -110,7 +120,7 @@ export function jsonError(err: unknown): NextResponse {
   }
   if (err instanceof Error && err.name === "ZodError") {
     return NextResponse.json(
-      { error: "invalid_input", message: err.message },
+      { error: "invalid_input", message: INVALID_INPUT_MESSAGE, fields: invalidFields(err) },
       { status: 422 },
     );
   }

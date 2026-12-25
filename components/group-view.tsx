@@ -147,6 +147,22 @@ export function GroupView({
             </section>
           )}
 
+          {isAdmin && !group.open_join && !me.email && (
+            <section aria-label="Zugang sichern" className="rounded-3xl bg-hafer p-5">
+              <h2 className="font-display text-xl font-semibold">Sichere deinen Zugang</h2>
+              <p className="mt-1 text-[0.9375rem] leading-relaxed text-espresso">
+                Du verwaltest diese Kasse, hast aber keine E-Mail hinterlegt. Mit einem neuen Handy kämst du sonst nicht
+                mehr hinein.
+              </p>
+              <Link
+                href={`/g/${slug}/profile`}
+                className="mt-3 inline-flex min-h-[44px] items-center rounded-xl bg-nuss px-5 text-base font-semibold text-papier transition-colors hover:bg-roest"
+              >
+                E-Mail hinterlegen
+              </Link>
+            </section>
+          )}
+
           {pendingTag && <PendingTagBanner slug={slug} code={pendingTag} isAdmin={isAdmin} />}
 
           <LiveBanner slug={slug} live={live} meId={me.member_id} serverNow={serverNow} />

@@ -13,11 +13,14 @@ interface Props {
 
 /**
  * Wrapper der die Gruppenansicht live hält: bei neuen events wird die Page
- * revalidiert. Visueller "Live"-Dot zeigt dem User dass gerade Realtime läuft.
+ * revalidiert. Der Punkt unten rechts zeigt, ob das sofort geschieht ("Live")
+ * oder im Minutentakt. "Offline" stand hier früher auch dann, wenn nur der
+ * Live-Kanal fehlte (manche Firmennetze sperren ihn), obwohl alles funktioniert.
  */
 export function LiveGroupView({ slug, groupId, children }: Props) {
   const router = useRouter();
   const { connected } = useRealtimeEvents({
+    slug,
     groupId,
     onInsert: () => router.refresh(),
   });
@@ -48,7 +51,7 @@ export function LiveGroupView({ slug, groupId, children }: Props) {
           className={`h-2 w-2 rounded-full ${connected ? "bg-salbei" : "bg-holz-400"}`}
           aria-hidden="true"
         />
-        <span>{connected ? "Live" : "Offline"}</span>
+        <span>{connected ? "Live" : "Minütlich aktuell"}</span>
         <span className="kk-tabular tracking-wider text-espresso">{slug}</span>
       </div>
       {children}

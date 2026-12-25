@@ -1,7 +1,8 @@
 /**
  * Settlement-Berechnung:
  *   1) Aus Events pro Mitglied einen Saldo in Cents bilden.
- *      - Wer Kaffee getrunken hat: -coffee_price_cents
+ *      - Wer Kaffee getrunken hat: minus Preis zum Zeitpunkt der Buchung
+ *        (cost_cents am Kaffee; fehlt er bei älteren Buchungen, der Preis der Kasse)
  *      - Wer eingekauft hat (purchase): +cost_cents
  *      - cleaning, refill: kostenneutral (affect nichts an den Schulden;
  *        refill nur dann mit Kosten wenn cost_cents gesetzt ist — dann wie purchase)
@@ -38,10 +39,19 @@ export interface Transfer {
 }
 
 /**
+ * Was dieser Kaffee kostet: der Preis, der beim Eintragen galt. Buchungen von
+ * vor Dezember 2026 tragen keinen; für sie gilt der Preis der Kasse.
+ */
+export function coffeePriceOf(e: Pick<SettlementEvent, "cost_cents">, groupPriceCents: number): number {
+  const own = e.cost_cents;
+  return typeof own === "number" && Number.isInteger(own) && own >= 0 ? own : groupPriceCents;
+}
+
+/**
  * Rechnet aus Events die Salden pro Mitglied aus.
  *
  * @param events die Events im Abrechnungs-Zeitraum
- * @param coffeePriceCents fixer Preis pro Kaffee (aus group.coffee_price_cents)
+ * @param coffeePriceCents Preis pro Kaffee für Buchungen ohne eigenen Preis (group.coffee_price_cents)
  * @param memberIds alle Mitglieder der Gruppe (damit auch die mit 0-Saldo auftauchen)
  */
 export function calculateBalances(
@@ -57,7 +67,7 @@ export function calculateBalances(
     const before = balances.get(e.member_id) ?? 0;
     let current = before;
     if (e.type === "coffee") {
-      current -= coffeePriceCents;
+      current -= coffeePriceOf(e, coffeePriceCents);
     } else if (e.type === "purchase" || (e.type === "refill" && e.cost_cents)) {
       const cost = e.cost_cents ?? 0;
       if (cost > 0) current += cost;

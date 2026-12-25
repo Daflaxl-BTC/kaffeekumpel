@@ -7,13 +7,14 @@ import { z } from "zod";
 import { supabaseService } from "@/lib/supabase/server";
 import type { SessionPayload } from "@/lib/auth/session";
 import { ApiError } from "@/lib/api/http";
-import { assertActiveMember } from "@/lib/api/context";
+import { loadMemberContext } from "@/lib/api/context";
+import { UNIQUE_VIOLATION } from "@/lib/api/member-names";
 
 export const EventInputSchema = z.discriminatedUnion("type", [
   z.object({ type: z.enum(["coffee", "cleaning", "refill"]) }),
   z.object({
     type: z.literal("purchase"),
-    productName: z.string().min(1).max(60),
+    productName: z.string().trim().min(1).max(60),
     amountEuro: z.coerce.number().min(0.01).max(10000),
     note: z.string().max(200).optional(),
   }),
@@ -67,7 +68,7 @@ async function enforceEventBrake(session: SessionPayload, now: Date): Promise<vo
 }
 
 export async function createEvent(session: SessionPayload, input: EventInput, now: Date = new Date()): Promise<void> {
-  await assertActiveMember(session);
+  const { group } = await loadMemberContext(session);
   if (input.type === "purchase" && purchaseTooHigh(input.amountEuro)) {
     throw new ApiError(422, "amount_too_high", "Ein Einkauf darf höchstens 500 € betragen.");
   }
@@ -79,28 +80,36 @@ export async function createEvent(session: SessionPayload, input: EventInput, no
       group_id: session.group_id,
       member_id: session.member_id,
       type: input.type,
+      // Der Preis von jetzt gehört zur Buchung: Eine spätere Preisänderung verteuert keinen alten Kaffee.
+      ...(input.type === "coffee" ? { cost_cents: group.coffee_price_cents } : {}),
     });
     if (error) throw new ApiError(500, "db_error", error.message);
     return;
   }
 
-  // Produkt per (group_id + name) upserten
-  const { data: existing } = await sb
-    .from("products")
-    .select("id")
-    .eq("group_id", session.group_id)
-    .eq("name", input.productName)
-    .maybeSingle();
+  // Produkt je (Kasse + Name) anlegen, falls es fehlt.
+  const findProduct = async () => {
+    const { data } = await sb
+      .from("products")
+      .select("id")
+      .eq("group_id", session.group_id)
+      .eq("name", input.productName)
+      .maybeSingle();
+    return (data as { id: string } | null)?.id ?? null;
+  };
 
-  let productId = existing?.id ?? null;
+  let productId = await findProduct();
   if (!productId) {
     const { data: created, error: pErr } = await sb
       .from("products")
       .insert({ group_id: session.group_id, name: input.productName })
       .select("id")
       .single();
-    if (pErr || !created) throw new ApiError(500, "db_error", pErr?.message ?? "Produkt-Anlage fehlgeschlagen");
-    productId = created.id;
+    // Zwei tragen dasselbe neue Produkt gleichzeitig ein: Der andere war schneller, also seins nehmen.
+    if (pErr?.code === UNIQUE_VIOLATION) productId = await findProduct();
+    else if (pErr || !created) throw new ApiError(500, "db_error", pErr?.message ?? "Produkt-Anlage fehlgeschlagen");
+    else productId = (created as { id: string }).id;
+    if (!productId) throw new ApiError(500, "db_error", "Produkt nicht gefunden");
   }
 
   const cost_cents = Math.round(input.amountEuro * 100);
