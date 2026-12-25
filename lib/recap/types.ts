@@ -51,6 +51,8 @@ export interface RecapDailyPoint {
 }
 
 export interface RecapInput {
+  /** Büro-Modus: nur Summen der Kasse und die eigene Karte (lib/office-mode.ts). */
+  office_mode?: boolean;
   group: {
     name: string;
     slug: string;

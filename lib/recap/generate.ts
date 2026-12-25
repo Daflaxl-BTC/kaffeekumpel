@@ -133,7 +133,7 @@ function fallbackMemberComment(m: RecapMember): string {
   if (m.archetype === "supply_hero") {
     return `${m.name}, dein Einkaufs-Beitrag hält die Runde am Laufen. Danke fürs Mitdenken.`;
   }
-  return `${m.name}, ${m.coffees} Tassen in diesem Zeitraum. Solide.`;
+  return `${m.name}, ${m.coffees === 1 ? "eine Tasse" : `${m.coffees} Tassen`} in diesem Zeitraum. Solide.`;
 }
 
 // ---------------------------------------------------------------------------

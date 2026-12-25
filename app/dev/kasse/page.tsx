@@ -60,6 +60,8 @@ function sample(now: Date): GroupSnapshot {
       grams_per_cup: 9,
       extras_cents_per_cup: 3,
       open_join: false,
+      office_mode: false,
+      joins_open: true,
       created_at: t(-60 * 24 * 90),
     },
     me: { ...jana, role: "admin", email: null, paypal_handle: null },

@@ -9,6 +9,7 @@ interface Props {
   slug: string;
   /** Gründung der Kasse (ISO). Davor gibt es keinen Rückblick. */
   groupCreatedAt: string;
+  officeMode?: boolean;
 }
 
 const toggleBase =
@@ -19,7 +20,7 @@ const toggleBase =
  * der Browser druckt sie oder sichert sie als PDF. Bewusst kein PDF vom
  * Server: Chromium startet auf Vercel nicht verlässlich.
  */
-export function RecapDownload({ slug, groupCreatedAt }: Props) {
+export function RecapDownload({ slug, groupCreatedAt, officeMode = false }: Props) {
   const [period, setPeriod] = useState<Period>("month");
   const months = useMemo(() => recapMonths(groupCreatedAt), [groupCreatedAt]);
   const years = useMemo(() => recapYears(groupCreatedAt), [groupCreatedAt]);
@@ -37,8 +38,9 @@ export function RecapDownload({ slug, groupCreatedAt }: Props) {
     <div className="rounded-3xl bg-papier p-5 shadow-warm">
       <h2 className="kk-h3 text-espresso">Rückblick</h2>
       <p className="mt-1 text-sm text-roest">
-        Kennzahlen, Verlauf, Abrechnung und ein persönlicher Satz für jede Person. Zum Ansehen, Drucken oder als PDF
-        sichern.
+        {officeMode
+          ? "Kennzahlen und Verlauf der Kasse, dazu eine Karte nur für dich. Zum Ansehen, Drucken oder als PDF sichern."
+          : "Kennzahlen, Verlauf, Abrechnung und ein persönlicher Satz für jede Person. Zum Ansehen, Drucken oder als PDF sichern."}
       </p>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">

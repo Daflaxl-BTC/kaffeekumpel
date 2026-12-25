@@ -8,6 +8,8 @@ interface Props {
   slug: string;
   groupId: string;
   initialEvents: { id: string }[];
+  /** Büro-Modus: kein Live-Kanal. */
+  officeMode?: boolean;
   children: React.ReactNode;
 }
 
@@ -17,11 +19,12 @@ interface Props {
  * oder im Minutentakt. "Offline" stand hier früher auch dann, wenn nur der
  * Live-Kanal fehlte (manche Firmennetze sperren ihn), obwohl alles funktioniert.
  */
-export function LiveGroupView({ slug, groupId, children }: Props) {
+export function LiveGroupView({ slug, groupId, officeMode = false, children }: Props) {
   const router = useRouter();
   const { connected } = useRealtimeEvents({
     slug,
     groupId,
+    enabled: !officeMode,
     onInsert: () => router.refresh(),
   });
 

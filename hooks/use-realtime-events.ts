@@ -6,6 +6,8 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 interface Options {
   slug: string;
   groupId: string;
+  /** false: kein Live-Kanal (Büro-Modus). Die Ansicht lädt dann im Minutentakt nach. */
+  enabled?: boolean;
   onInsert: (row: Record<string, unknown>) => void;
 }
 
@@ -36,12 +38,16 @@ async function fetchRealtimeToken(slug: string): Promise<string | null> {
  *
  * Voraussetzung: Realtime für public.events ist in der Publication.
  */
-export function useRealtimeEvents({ slug, groupId, onInsert }: Options) {
+export function useRealtimeEvents({ slug, groupId, enabled = true, onInsert }: Options) {
   const [connected, setConnected] = useState(false);
   const onInsertRef = useRef(onInsert);
   onInsertRef.current = onInsert;
 
   useEffect(() => {
+    if (!enabled) {
+      setConnected(false);
+      return;
+    }
     const client = supabaseBrowser();
     let cancelled = false;
     let channel: ReturnType<typeof client.channel> | null = null;
@@ -89,7 +95,7 @@ export function useRealtimeEvents({ slug, groupId, onInsert }: Options) {
       if (refreshTimer) clearInterval(refreshTimer);
       if (channel) client.removeChannel(channel);
     };
-  }, [slug, groupId]);
+  }, [slug, groupId, enabled]);
 
   return { connected };
 }

@@ -1,4 +1,4 @@
-import { requireSession, jsonOk, jsonError } from "@/lib/api/http";
+import { requireSession, jsonOk, jsonError, readJson } from "@/lib/api/http";
 import { claimTagCore, ClaimTagSchema } from "@/lib/api/tags";
 
 export const runtime = "nodejs";
@@ -10,7 +10,7 @@ export const runtime = "nodejs";
 export async function POST(req: Request, { params }: { params: Promise<{ code: string }> }) {
   try {
     const { code } = await params;
-    const body: unknown = await req.json();
+    const body: unknown = await readJson(req);
     const { slug } = ClaimTagSchema.parse(body);
     const session = await requireSession(req, slug);
     return jsonOk(await claimTagCore(session, code));

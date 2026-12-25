@@ -15,6 +15,8 @@ import {
 import { ApiError, publicErrorMessage } from "@/lib/api/http";
 import { claimTaskCore, completeTaskCore, releaseTaskCore } from "@/lib/api/tasks";
 import { callRoundCore } from "@/lib/api/round";
+import { addMemberCore } from "@/lib/api/roster";
+import { signOutMemberCore, signOutOtherDevicesCore } from "@/lib/api/devices";
 import { setMemberRoleCore, type MemberRole } from "@/lib/api/roles";
 import { removeMemberCore, voidEventCore } from "@/lib/api/void";
 import { updateSettingsCore, type SettingsInput } from "@/lib/api/settings";
@@ -156,6 +158,7 @@ export async function saveSettingsAction(input: { slug: string; settings: Settin
     revalidatePath(`/g/${slug}`);
     revalidatePath(`/g/${slug}/settings`);
     revalidatePath(`/g/${slug}/vorrat`);
+    revalidatePath(`/g/${slug}/settlement`);
     return { ok: true };
   } catch (err) {
     return fail(err);
@@ -243,11 +246,11 @@ export async function redeemAccessCodeAction(input: {
 export async function createAccessCodeAction(input: {
   slug: string;
   memberId: string;
-}): Promise<ActionResult<{ code: string; expires_in: number; name: string }>> {
+}): Promise<ActionResult<{ code: string; link: string; expires_in: number; name: string }>> {
   try {
     const slug = SlugSchema.parse(input.slug);
     const result = await createAdminAccessCodeCore(await sessionFor(slug), input.memberId);
-    return { ok: true, code: result.code, expires_in: result.expires_in, name: result.member.name };
+    return { ok: true, code: result.code, link: result.link, expires_in: result.expires_in, name: result.member.name };
   } catch (err) {
     return fail(err);
   }
@@ -320,6 +323,48 @@ export async function setMemberRoleAction(input: {
     revalidatePath(`/g/${slug}`);
     revalidatePath(`/g/${slug}/settings`);
     return { ok: true, ...res };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Firmenpaket: Mitglied anlegen, Geräte abmelden
+// ---------------------------------------------------------------------------
+
+/** Verwaltung: Mitglied anlegen; der persönliche Link gilt 24 Stunden und einmal. */
+export async function addMemberAction(input: {
+  slug: string;
+  name: string;
+}): Promise<ActionResult<{ memberId: string; name: string; code: string; link: string }>> {
+  try {
+    const slug = SlugSchema.parse(input.slug);
+    const res = await addMemberCore(await sessionFor(slug), { name: input.name });
+    revalidatePath(`/g/${slug}`);
+    revalidatePath(`/g/${slug}/settings`);
+    return { ok: true, memberId: res.member.id, name: res.member.name, code: res.code, link: res.link };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/** Verwaltung: ein Mitglied auf allen Geräten abmelden. */
+export async function signOutMemberAction(input: { slug: string; memberId: string }): Promise<ActionResult<{ name: string }>> {
+  try {
+    const { slug, memberId } = RemoveSchema.parse(input);
+    const res = await signOutMemberCore(await sessionFor(slug), memberId);
+    return { ok: true, name: res.name };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/** Eigene andere Geräte abmelden; dieses bekommt sofort ein neues Cookie. */
+export async function signOutOtherDevicesAction(input: { slug: string }): Promise<ActionResult> {
+  try {
+    const slug = SlugSchema.parse(input.slug);
+    await setSessionCookie(await signOutOtherDevicesCore(await sessionFor(slug)));
+    return { ok: true };
   } catch (err) {
     return fail(err);
   }

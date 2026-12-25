@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { supabaseService } from "@/lib/supabase/server";
+import { joinsAreOpen } from "@/lib/api/groups";
 import { JoinForm } from "./join-form";
 
 export default async function JoinPage({
@@ -21,7 +22,8 @@ export default async function JoinPage({
 
   const { data: group } = await sb
     .from("groups")
-    .select("id, name")
+    // "*": joins_open gibt es erst nach 20261225180000_firmenpaket.sql.
+    .select("*")
     .eq("slug", slug)
     .single();
   if (!group) notFound();
@@ -48,6 +50,7 @@ export default async function JoinPage({
         slug={slug}
         members={members ?? []}
         tap={tap}
+        joinsOpen={joinsAreOpen(group as { joins_open?: unknown })}
         initialMemberId={linkedMember}
         initialCode={linkedMember ? linkedCode : undefined}
       />

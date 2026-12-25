@@ -23,3 +23,12 @@ export function relativeTimeDE(date: Date, now: Date = new Date()): string {
   if (abs < 86400) return rtf.format(Math.round(diffSec / 3600), "hour");
   return rtf.format(Math.round(diffSec / 86400), "day");
 }
+
+const BERLIN_DAY = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" });
+
+/** Nur der Tag, nie die Uhrzeit: "heute", "gestern", "vor 3 Tagen". Gerechnet in Kalendertagen (Europe/Berlin). */
+export function relativeDayDE(date: Date, now: Date = new Date()): string {
+  const day = (d: Date) => Date.parse(`${BERLIN_DAY.format(d)}T00:00:00Z`);
+  const diff = Math.round((day(date) - day(now)) / 86_400_000);
+  return new Intl.RelativeTimeFormat("de", { numeric: "auto" }).format(diff, "day");
+}

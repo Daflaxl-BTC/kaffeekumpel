@@ -35,6 +35,7 @@ Kaffeekumpel digitalisiert die analoge WG-/Büro-Kaffeekasse per QR-Code und ver
 | `events`      | Zentrale Timeline: `coffee`, `cleaning`, `refill`, `purchase`. |
 | `settlements` | Abrechnungs-Runden (Wochenabschluss o.ä.). |
 | `debts`       | Einzel-Überweisungen aus einem Settlement. |
+| `audit_log`   | Protokoll der Verwaltung: wer, was, wann. Nur Kennungen, 12 Monate, für alle Mitglieder lesbar. |
 
 Siehe `supabase/migrations/` für das vollständige Schema.
 
@@ -70,6 +71,11 @@ tests/                  # Vitest-Tests für Business-Logik
 - **Server-Actions schreiben, RSC liest.** Keine Write-Fetches vom Client aus.
 - **Preise immer in Cents** als Integer. Float-Rechnung ist verboten.
 - **Kein `any`**, TypeScript strict ist aktiviert.
+- **Büro-Modus** (`groups.office_mode`): Was andere betrifft, filtert der Server in `lib/office-mode.ts`,
+  nie die Oberfläche. Jede neue Abfrage oder Ansicht mit Buchungen anderer muss dort durch.
+- **Anmeldung prüfen:** Serverwege laden das Mitglied über `loadMe` / `loadMemberContext` / `assertActiveMember`.
+  Die prüfen auch `session_version` („Geräte abmelden“). Der Session allein nie vertrauen.
+- **Verwaltungsaktionen** schreiben mit `logAudit` ins Protokoll, ohne Namen und ohne Freitext.
 - **UI deutsch**, Code / Bezeichner englisch.
 - **Tailwind** — wir haben einen Kaffee-Braun-Palette (`kaffee-50..900`) in `tailwind.config.ts`.
 

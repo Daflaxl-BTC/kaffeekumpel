@@ -1,11 +1,12 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { supabaseService } from "@/lib/supabase/server";
 import { readSessionCookie } from "@/lib/auth/session";
 import { leaveBlockers, loadLeaveFacts } from "@/lib/api/leave";
-import { loadGroup } from "@/lib/api/context";
+import { ApiError } from "@/lib/api/http";
+import { loadMemberContext, type MemberContext } from "@/lib/api/context";
 import { ProfileForm } from "./profile-form";
 import { LeaveGroup } from "./leave-group";
+import { DevicesAndData } from "./devices-and-data";
 
 export default async function ProfilePage({
   params,
@@ -16,17 +17,16 @@ export default async function ProfilePage({
   const session = await readSessionCookie(slug);
   if (!session) redirect(`/g/${slug}/join`);
 
-  const sb = supabaseService();
-  const { data: me } = await sb
-    .from("members")
-    .select("*")
-    .eq("id", session.member_id)
-    .eq("active", true)
-    .maybeSingle();
-  // Kasse verlassen oder Mitglied gelöscht: zurück zum Beitritt statt Fehlerseite.
-  if (!me) redirect(`/g/${slug}/join`);
-
-  const [group, facts] = await Promise.all([loadGroup(slug), loadLeaveFacts(session)]);
+  let ctx: MemberContext;
+  try {
+    ctx = await loadMemberContext(session);
+  } catch (err) {
+    // Kasse verlassen, entfernt oder Gerät abgemeldet: zurück zum Beitritt statt Fehlerseite.
+    if (err instanceof ApiError && (err.status === 401 || err.status === 404)) redirect(`/g/${slug}/join`);
+    throw err;
+  }
+  const { group, me } = ctx;
+  const facts = await loadLeaveFacts(session);
   const blockers = leaveBlockers(facts);
 
   return (
@@ -50,6 +50,8 @@ export default async function ProfilePage({
         initialEmail={me.email ?? ""}
         initialPaypal={me.paypal_handle ?? ""}
       />
+
+      <DevicesAndData slug={slug} />
 
       <LeaveGroup
         slug={slug}

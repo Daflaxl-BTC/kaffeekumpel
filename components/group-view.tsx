@@ -52,6 +52,8 @@ export function GroupView({
 }: GroupViewProps) {
   const { group, me, tasks, live, heroes, tips } = snapshot;
   const isAdmin = me.role === "admin";
+  // Büro-Modus: Der Server schickt einfachen Mitgliedern nur den eigenen Stand.
+  const onlyMine = group.office_mode && !isAdmin;
   const myBalance = snapshot.balances.find((b) => b.member_id === me.member_id)?.balance_cents ?? 0;
   const balanceLabel = myBalance > 0 ? "Dein Guthaben" : myBalance < 0 ? "Bei dir offen" : "Dein Stand";
   const balanceValue = myBalance === 0 ? "Ausgeglichen" : formatEuro(Math.abs(myBalance), group.currency);
@@ -165,7 +167,7 @@ export function GroupView({
 
           {pendingTag && <PendingTagBanner slug={slug} code={pendingTag} isAdmin={isAdmin} />}
 
-          <LiveBanner slug={slug} live={live} meId={me.member_id} serverNow={serverNow} />
+          <LiveBanner slug={slug} live={live} meId={me.member_id} serverNow={serverNow} officeMode={group.office_mode} />
 
           {group.bounty_enabled ? (
             <BountyBoard
@@ -176,6 +178,7 @@ export function GroupView({
               coffeePriceCents={group.coffee_price_cents}
               currency={group.currency}
               serverNow={serverNow}
+              officeMode={group.office_mode}
             />
           ) : (
             <CleaningBanner status={snapshot.cleaning} currentMemberId={me.member_id} groupSlug={slug} />
@@ -197,14 +200,27 @@ export function GroupView({
               currency={group.currency}
               tasks={tasks.map((t) => ({ id: t.id, title: t.title }))}
               storno={{ slug, meId: me.member_id, isAdmin, coveredFrom: snapshot.covered_from }}
+              dayOnlyExcept={group.office_mode ? me.member_id : null}
             />
+            {group.office_mode && (
+              <p className="mt-2 text-sm text-roest">
+                Büro-Modus: Wann und wie viel andere trinken, steht hier nicht. Deine eigenen Kaffees siehst nur du.
+              </p>
+            )}
           </section>
 
           <section aria-labelledby="balance-heading">
             <h2 id="balance-heading" className="kk-h3 mb-3">
-              Stand aller
+              {onlyMine ? "Dein Stand" : "Stand aller"}
             </h2>
-            <MemberBalance members={snapshot.members} balances={snapshot.balances} currency={group.currency} />
+            <MemberBalance
+              members={onlyMine ? snapshot.members.filter((m) => m.id === me.member_id) : snapshot.members}
+              balances={snapshot.balances}
+              currency={group.currency}
+            />
+            {onlyMine && (
+              <p className="mt-2 text-sm text-roest">Die Stände der anderen sieht im Büro-Modus nur die Verwaltung.</p>
+            )}
             {eventsTruncated && (
               <p className="mt-2 text-sm text-roest">
                 Diese Kasse hat sehr viele Buchungen seit der letzten Abrechnung. Der Stand kann unvollständig sein, bitte rechnet bald ab.
@@ -220,7 +236,7 @@ export function GroupView({
           </section>
 
           <section aria-label="Rückblick">
-            <RecapDownload slug={slug} groupCreatedAt={group.created_at} />
+            <RecapDownload slug={slug} groupCreatedAt={group.created_at} officeMode={group.office_mode} />
           </section>
         </div>
       </div>

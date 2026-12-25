@@ -18,6 +18,7 @@ import { supabaseService } from "@/lib/supabase/server";
 import type { SessionPayload } from "@/lib/auth/session";
 import { ApiError } from "@/lib/api/http";
 import { loadMemberContext, requireAdmin } from "@/lib/api/context";
+import { logAudit } from "@/lib/api/audit";
 import { isSchemaMissing } from "@/lib/db/errors";
 import { decideVoid, type VoidCandidate } from "@/lib/void-rules";
 
@@ -83,6 +84,10 @@ export async function voidEventCore(session: SessionPayload, eventId: string, no
       "Diese Buchung ist gerade abgerechnet worden und lässt sich nicht mehr stornieren.",
     );
   }
+  // Nur fremde Stornos: Wer sich selbst vertippt, muss sich dafür nicht im Protokoll wiederfinden.
+  if (candidate.member_id !== me.id) {
+    await logAudit({ group_id: group.id, actor_id: me.id, target_id: candidate.member_id, action: "event_voided" });
+  }
   return { voided: true };
 }
 
@@ -123,6 +128,8 @@ export async function removeMemberCore(session: SessionPayload, memberId: string
     .eq("id", targetId)
     .eq("group_id", group.id);
   if (error) throw new ApiError(500, "db_error", error.message);
+
+  await logAudit({ group_id: group.id, actor_id: me.id, target_id: targetId, action: "member_removed" });
 
   return { removed: true, name: (target as { name: string }).name };
 }

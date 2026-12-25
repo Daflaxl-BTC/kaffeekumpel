@@ -1,5 +1,5 @@
 import { requestAccessCodeCore } from "@/lib/api/access";
-import { jsonOk, jsonError } from "@/lib/api/http";
+import { jsonOk, jsonError, readJson } from "@/lib/api/http";
 
 export const runtime = "nodejs";
 
@@ -10,7 +10,7 @@ export const runtime = "nodejs";
  */
 export async function POST(req: Request) {
   try {
-    return jsonOk(await requestAccessCodeCore(await req.json()));
+    return jsonOk(await requestAccessCodeCore(await readJson(req)));
   } catch (err) {
     return jsonError(err);
   }

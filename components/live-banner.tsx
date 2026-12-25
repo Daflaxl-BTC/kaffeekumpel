@@ -14,13 +14,15 @@ interface Props {
   live: LiveState;
   meId: string;
   serverNow: string;
+  /** Büro-Modus: Es gibt keine Anzeige, wer an der Maschine steht. */
+  officeMode?: boolean;
 }
 
 /**
  * Live-Kaffeerunde: wer gerade an der Maschine steht, ob jemand zur Runde
  * gerufen hat, und der Knopf "Kaffeerunde ausrufen".
  */
-export function LiveBanner({ slug, live, meId, serverNow }: Props) {
+export function LiveBanner({ slug, live, meId, serverNow, officeMode = false }: Props) {
   const now = useNow(serverNow, 20_000);
   const [pending, startTransition] = useTransition();
 
@@ -83,7 +85,9 @@ export function LiveBanner({ slug, live, meId, serverNow }: Props) {
         )}
         {sentence && <p className={round ? "mt-1 text-[0.9375rem] text-holz-200" : "font-display text-xl font-semibold leading-snug"}>{sentence}</p>}
         {!round && !sentence && (
-          <p className="text-[0.9375rem] leading-relaxed text-roest">Gerade ist niemand an der Maschine. Lust auf eine gemeinsame Pause?</p>
+          <p className="text-[0.9375rem] leading-relaxed text-roest">
+            {officeMode ? "Lust auf eine gemeinsame Pause? Ruf die anderen dazu." : "Gerade ist niemand an der Maschine. Lust auf eine gemeinsame Pause?"}
+          </p>
         )}
       </div>
       {!roundByMe && (

@@ -34,6 +34,9 @@ export interface GroupRow {
   coffee_times?: unknown;
   /** Offener Wiedereinstieg ohne Code (20261219110000_access_codes.sql); fehlt die Spalte, ist das Feld undefined. */
   open_join?: boolean | null;
+  /** Büro-Modus und geschlossener Beitritt (20261225180000_firmenpaket.sql). */
+  office_mode?: boolean | null;
+  joins_open?: boolean | null;
 }
 
 export interface MemberRow {
@@ -46,6 +49,8 @@ export interface MemberRow {
   active: boolean;
   created_at: string;
   last_seen_at: string;
+  /** Siehe SessionPayload.v; fehlt die Spalte noch, gilt 0. */
+  session_version?: number | null;
 }
 
 export interface EventRow {
@@ -102,6 +107,10 @@ export interface GroupBlock {
   extras_cents_per_cup: number | null;
   /** Additiv: true = bestehende Mitglieder kommen ohne Code wieder hinein (offene Kasse). */
   open_join: boolean;
+  /** Additiv: Büro-Modus. Kaffees anderer Mitglieder stehen dann nirgends in der Antwort. */
+  office_mode: boolean;
+  /** Additiv: false = neue Mitglieder legt nur die Verwaltung an. */
+  joins_open: boolean;
   /** Additiv: Gründung der Kasse (ISO). Begrenzt die Auswahl im Rückblick. */
   created_at: string;
 }

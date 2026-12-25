@@ -1,5 +1,5 @@
 import { Coffee, Sparkles, Milk, ShoppingBag, BellRing } from "lucide-react";
-import { formatEuro, relativeTimeDE } from "@/lib/utils";
+import { formatEuro, relativeDayDE, relativeTimeDE } from "@/lib/utils";
 import { VoidEventButton } from "@/components/void-event-button";
 import { canOfferVoid } from "@/lib/void-rules";
 import { coffeePriceOf } from "@/lib/settlement/calculate";
@@ -30,11 +30,13 @@ interface Props {
   tasks?: { id: string; title: string }[];
   /** Für den Storno-Knopf. Ohne Angabe gibt es keinen. */
   storno?: { slug: string; meId: string; isAdmin: boolean; coveredFrom: string };
+  /** Büro-Modus: eigene Kennung. Bei Buchungen anderer steht dann nur der Tag. */
+  dayOnlyExcept?: string | null;
 }
 
 const KNOWN_TYPES = new Set(["coffee", "cleaning", "refill", "purchase", "round"]);
 
-export function EventFeed({ events, members, products, coffeePriceCents, currency, tasks = [], storno }: Props) {
+export function EventFeed({ events, members, products, coffeePriceCents, currency, tasks = [], storno, dayOnlyExcept = null }: Props) {
   const visible = events.filter((e) => KNOWN_TYPES.has(e.type));
   if (visible.length === 0) {
     return (
@@ -65,7 +67,9 @@ export function EventFeed({ events, members, products, coffeePriceCents, currenc
             </div>
             <div className="text-xs text-roest">
               {e.voided_at ? "Storniert, zählt nicht mehr. " : ""}
-              {relativeTimeDE(new Date(e.created_at))}
+              {dayOnlyExcept && e.member_id !== dayOnlyExcept && e.type !== "round"
+                ? relativeDayDE(new Date(e.created_at))
+                : relativeTimeDE(new Date(e.created_at))}
               {e.note ? `, ${e.note}` : ""}
             </div>
           </div>

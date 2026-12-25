@@ -1,4 +1,4 @@
-import { requireSession, jsonOk, jsonError } from "@/lib/api/http";
+import { requireSession, jsonOk, jsonError, readJson } from "@/lib/api/http";
 import { updateSettingsCore } from "@/lib/api/settings";
 
 export const runtime = "nodejs";
@@ -13,7 +13,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ slug: 
   try {
     const { slug } = await params;
     const session = await requireSession(req, slug);
-    const body: unknown = await req.json();
+    const body: unknown = await readJson(req);
     return jsonOk(await updateSettingsCore(session, body));
   } catch (err) {
     return jsonError(err);

@@ -15,6 +15,7 @@ import { listTasks, supabaseBountyStore } from "@/lib/bounty/store";
 import { presentTasks } from "@/lib/bounty/present";
 import { DAY_MS, KONTO_WINDOW_DAYS, isChoreEvent } from "@/lib/bounty/logic";
 import type { ApiTask } from "@/lib/bounty/types";
+import { officeTasks } from "@/lib/office-mode";
 import type { MemberRow } from "@/lib/api/types";
 
 export const TaskIdSchema = z.string().uuid();
@@ -57,7 +58,7 @@ async function presentOne(ctx: MemberContext, taskId: string, now: Date): Promis
   const tasks = presentTasks(rows ?? [], members, events, ctx.group.coffee_price_cents, now);
   const task = tasks.find((t) => t.id === taskId);
   if (!task) throw new ApiError(404, "task_not_found", "Aufgabe nicht gefunden");
-  return task;
+  return ctx.group.office_mode === true ? officeTasks([task], ctx.me.id)[0]! : task;
 }
 
 export async function claimTaskCore(session: SessionPayload, taskId: string): Promise<{ task: ApiTask }> {

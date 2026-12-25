@@ -1,13 +1,13 @@
 import { signSession } from "@/lib/auth/session";
 import { createGroupCore, CreateGroupSchema } from "@/lib/api/groups";
-import { jsonOk, jsonError } from "@/lib/api/http";
+import { jsonOk, jsonError, readJson } from "@/lib/api/http";
 
 export const runtime = "nodejs";
 
 /** POST /api/v1/groups → { token, slug, member } */
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
+    const body = await readJson(req);
     const input = CreateGroupSchema.parse(body);
     const session = await createGroupCore(input);
     const token = await signSession(session);

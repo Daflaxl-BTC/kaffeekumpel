@@ -23,6 +23,12 @@ export interface SessionPayload {
   slug: string;
   member_id: string;
   name: string;
+  /**
+   * Stand von members.session_version bei der Anmeldung. Der Server vergleicht ihn bei
+   * jedem Zugriff: Nach „Geräte abmelden“ passt er nicht mehr. Fehlt er (Anmeldungen von
+   * vor dem Firmenpaket), gilt 0.
+   */
+  v?: number;
 }
 
 const DAY_SECONDS = 24 * 60 * 60;
@@ -63,9 +69,10 @@ function secretKey(env: Record<string, string | undefined> = process.env): Uint8
 
 export async function signSession(payload: SessionPayload, now: Date = new Date()): Promise<string> {
   const iat = Math.floor(now.getTime() / 1000);
-  // Nur die vier Felder: Beim Erneuern dürfen alte Zeitangaben nicht mitwandern.
-  const { group_id, slug, member_id, name } = payload;
-  return await new SignJWT({ group_id, slug, member_id, name })
+  // Nur diese Felder: Beim Erneuern dürfen alte Zeitangaben nicht mitwandern, der Stand v aber
+  // muss es. Sonst würde das Erneuern eine abgemeldete Sitzung wiederbeleben.
+  const { group_id, slug, member_id, name, v } = payload;
+  return await new SignJWT({ group_id, slug, member_id, name, v: v ?? 0 })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt(iat)
     .setExpirationTime(iat + SESSION_MAX_AGE_SECONDS)

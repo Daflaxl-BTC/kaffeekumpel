@@ -1,13 +1,13 @@
 import { signSession } from "@/lib/auth/session";
 import { redeemAccessCodeCore } from "@/lib/api/access";
-import { jsonOk, jsonError } from "@/lib/api/http";
+import { jsonOk, jsonError, readJson } from "@/lib/api/http";
 
 export const runtime = "nodejs";
 
 /** POST /api/v1/auth/redeem { slug, member_id, code } → { token, member, slug } */
 export async function POST(req: Request) {
   try {
-    const session = await redeemAccessCodeCore(await req.json());
+    const session = await redeemAccessCodeCore(await readJson(req));
     const token = await signSession(session);
     return jsonOk({
       token,

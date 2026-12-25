@@ -9,7 +9,7 @@ import { supabaseService } from "@/lib/supabase/server";
 import { normalizePaypalHandle, isValidPaypalHandle } from "@/lib/settlement/paypal";
 import type { SessionPayload } from "@/lib/auth/session";
 import { ApiError } from "@/lib/api/http";
-import { NOT_A_MEMBER } from "@/lib/api/context";
+import { assertActiveMember, NOT_A_MEMBER } from "@/lib/api/context";
 import { freeFormerName, nameTaken, UNIQUE_VIOLATION } from "@/lib/api/member-names";
 
 export const ProfileSchema = z.object({
@@ -54,6 +54,7 @@ export async function saveProfileCore(
   input: ProfileInput,
 ): Promise<{ name: string; email: string | null; paypal_handle: string | null }> {
   const patch = buildProfilePatch(ProfileSchema.parse(input));
+  await assertActiveMember(session);
 
   const sb = supabaseService();
   const update = () =>
