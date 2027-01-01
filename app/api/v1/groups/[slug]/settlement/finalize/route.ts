@@ -4,7 +4,7 @@ import { finalizeSettlementCore } from "@/lib/api/settlement";
 
 export const runtime = "nodejs";
 
-const BodySchema = z.object({ kasse_holder_id: z.string().uuid().nullish() });
+const BodySchema = z.object({ kasse_holder_id: z.uuid().nullish() });
 
 /**
  * POST /api/v1/groups/:slug/settlement/finalize → schließt Zeitraum ab (Admin)

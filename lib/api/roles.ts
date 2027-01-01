@@ -29,7 +29,7 @@ export async function setMemberRoleCore(
   memberId: string,
   rawRole: unknown,
 ): Promise<{ name: string; role: MemberRole }> {
-  const targetId = z.string().uuid().parse(memberId);
+  const targetId = z.uuid().parse(memberId);
   const role = z.enum(["admin", "member"]).parse(rawRole);
   const { group, me } = await loadMemberContext(session);
   requireAdmin(me);

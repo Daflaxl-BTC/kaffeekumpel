@@ -38,7 +38,7 @@ export async function periodStart(groupId: string, groupCreatedAt: string): Prom
 
 /** POST /api/v1/groups/:slug/events/:id/void */
 export async function voidEventCore(session: SessionPayload, eventId: string, now: Date = new Date()): Promise<{ voided: true }> {
-  const id = z.string().uuid().parse(eventId);
+  const id = z.uuid().parse(eventId);
   const { group, me } = await loadMemberContext(session);
   const sb = supabaseService();
 
@@ -88,7 +88,7 @@ export async function voidEventCore(session: SessionPayload, eventId: string, no
 
 /** DELETE /api/v1/groups/:slug/members/:id (nur Verwaltung, nicht für sich selbst). */
 export async function removeMemberCore(session: SessionPayload, memberId: string): Promise<{ removed: true; name: string }> {
-  const targetId = z.string().uuid().parse(memberId);
+  const targetId = z.uuid().parse(memberId);
   const { group, me } = await loadMemberContext(session);
   requireAdmin(me);
   if (targetId === me.id) {

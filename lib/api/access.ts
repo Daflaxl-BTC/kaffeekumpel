@@ -36,7 +36,7 @@ export const NO_EMAIL_MESSAGE =
 
 export const CodeRequestSchema = z.object({
   slug: z.string().min(6).max(6),
-  member_id: z.string().uuid(),
+  member_id: z.uuid(),
 });
 
 export const CodeRedeemSchema = CodeRequestSchema.extend({
@@ -269,7 +269,7 @@ export async function createAdminAccessCodeCore(
   memberId: string,
   now: Date = new Date(),
 ): Promise<AdminCodeResult> {
-  const targetId = z.string().uuid().parse(memberId);
+  const targetId = z.uuid().parse(memberId);
   const { group, me } = await loadMemberContext(session);
   requireAdmin(me);
 
