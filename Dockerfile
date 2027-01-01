@@ -3,7 +3,7 @@
 # Kaffeekumpel — self-hosted Next.js (standalone) für Hetzner.
 # Multi-Stage: deps → build → schlanker Runner mit .next/standalone.
 
-FROM node:20-slim AS base
+FROM node:22-slim AS base
 # @sparticuz/chromium entpackt brotli-Binaries nach /tmp; die brauchen zur
 # Laufzeit ein paar System-Libs (fonts, nss, freetype), sonst scheitert
 # Chromium mit "cannot open shared object file".

@@ -127,7 +127,8 @@ async function renderNow(html: string): Promise<Uint8Array> {
       if (url.startsWith("data:") || url === "about:blank") void request.continue();
       else void request.abort();
     });
-    await page.setContent(html, { waitUntil: "networkidle0" });
+    // Nur data:-Bilder, kein JavaScript: "load" wartet auf alle Bilder.
+    await page.setContent(html, { waitUntil: "load" });
     const pdf = await page.pdf({
       format: "A4",
       printBackground: true,
