@@ -1,0 +1,132 @@
+# Qualitäts-Gates für jeden Pull Request auf main.
+# Nur wenn alle Prüfungen grün sind, darf ein PR automatisch gemergt werden.
+name: Qualität
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qualitaet-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  # Typprüfung, Tests und Produktions-Build
+  build:
+    name: build-und-tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Typprüfung
+        run: npm run typecheck
+      - name: Tests
+        run: npm test
+      - name: Produktions-Build
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
+
+  # Suche nach versehentlich eingecheckten Schlüsseln und Passwörtern
+  secrets:
+    name: secret-scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Gitleaks über alle Commits dieses PR
+        run: |
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 \
+            git /repo --redact --verbose \
+            --log-opts="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
+
+  # Abhängigkeits-Audit: schlägt nur fehl, wenn der PR NEUE hohe oder kritische Lücken einbringt.
+  # Bestehende Altlasten auf main werden separat abgebaut.
+  audit:
+    name: abhaengigkeiten
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 22
+      - name: Audit Basis (main)
+        run: |
+          mkdir -p /tmp/base
+          git show "${{ github.event.pull_request.base.sha }}:package.json" > /tmp/base/package.json
+          git show "${{ github.event.pull_request.base.sha }}:package-lock.json" > /tmp/base/package-lock.json
+          (cd /tmp/base && npm audit --json > /tmp/audit-base.json || true)
+      - name: Audit PR
+        run: npm audit --json > /tmp/audit-head.json || true
+      - name: Neue hohe oder kritische Lücken?
+        run: node .github/scripts/audit-diff.mjs /tmp/audit-base.json /tmp/audit-head.json
+
+  # Umfang und geschützte Pfade
+  umfang:
+    name: umfang
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Höchstens 400 geänderte Zeilen (ohne Lockfile)
+        run: |
+          BASE="${{ github.event.pull_request.base.sha }}"
+          HEAD="${{ github.event.pull_request.head.sha }}"
+          N=$(git diff --numstat "$BASE...$HEAD" -- . ':(exclude)package-lock.json' | awk '{a+=$1+$2} END {print a+0}')
+          echo "Geänderte Zeilen: $N"
+          if [ "$N" -gt 400 ]; then
+            echo "::error::PR ist zu groß ($N Zeilen). Bitte in kleinere PRs mit je einem Thema aufteilen."
+            exit 1
+          fi
+
+  # Geschützte Pfade brauchen immer Felix. Setzt das Label und lässt diese eine Prüfung fehlschlagen.
+  felix-freigabe:
+    name: felix-freigabe
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Geschützte Pfade prüfen
+        id: pfade
+        run: |
+          BASE="${{ github.event.pull_request.base.sha }}"
+          HEAD="${{ github.event.pull_request.head.sha }}"
+          TREFFER=$(git diff --name-only "$BASE...$HEAD" | grep -E '^(supabase/migrations/|lib/auth/|lib/settlement/paypal\.ts$|app/impressum/|app/datenschutz/|\.env|vercel\.json$)' || true)
+          {
+            echo "treffer<<EOF"
+            echo "$TREFFER"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+      - name: Label setzen
+        if: steps.pfade.outputs.treffer != ''
+        uses: actions/github-script@v9.0.0
+        with:
+          script: |
+            await github.rest.issues.addLabels({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.payload.pull_request.number,
+              labels: ['braucht-felix'],
+            });
+      - name: Freigabe durch Felix nötig
+        if: steps.pfade.outputs.treffer != ''
+        run: |
+          echo "::error::Geschützte Pfade geändert, Felix muss selbst freigeben:"
+          echo "${{ steps.pfade.outputs.treffer }}"
+          exit 1
