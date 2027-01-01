@@ -13,6 +13,12 @@ const nextConfig: NextConfig = {
   // nach /tmp entpackt. Ohne diese Libs scheitert der Start mit
   // "libnss3.so: cannot open shared object file".
   serverExternalPackages: ["@sparticuz/chromium", "puppeteer-core"],
+  // Ab @sparticuz/chromium 158 erkennt das File-Tracing den bin/-Ordner nicht
+  // mehr von selbst (Pfad wird zur Laufzeit berechnet). Ohne diese Zeile fehlt
+  // /var/task/node_modules/@sparticuz/chromium/bin und das PDF bricht mit 503 ab.
+  outputFileTracingIncludes: {
+    "/api/recap/[slug]": ["./node_modules/@sparticuz/chromium/bin/**"],
+  },
   // Sicherheits-Header für alle Seiten. Die CSP schränkt bewusst keine Skripte
   // ein (Next.js braucht Inline-Skripte), verbietet aber Einbetten in fremde
   // Seiten, fremde <base>-Adressen, Plugins und Formulare an fremde Ziele.
