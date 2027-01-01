@@ -96,7 +96,7 @@ export const JoinSchema = z.object({
     .transform((v) => normalizeSlug(v))
     .refine((v) => isValidSlug(v), "Ungültiges Kürzel"),
   mode: z.enum(["existing", "new"]),
-  existingMemberId: z.string().uuid().optional(),
+  existingMemberId: z.uuid().optional(),
   newName: z.string().trim().min(1).max(50).optional(),
 });
 export type JoinInput = z.infer<typeof JoinSchema>;

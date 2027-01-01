@@ -17,7 +17,7 @@ import { DAY_MS, KONTO_WINDOW_DAYS, isChoreEvent } from "@/lib/bounty/logic";
 import type { ApiTask } from "@/lib/bounty/types";
 import type { MemberRow } from "@/lib/api/types";
 
-export const TaskIdSchema = z.string().uuid();
+export const TaskIdSchema = z.uuid();
 export const CompleteBodySchema = z.object({ donate: z.boolean().optional().default(false) });
 
 function bountyContext(ctx: MemberContext): BountyContext {

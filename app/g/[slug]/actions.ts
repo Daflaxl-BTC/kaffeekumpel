@@ -88,7 +88,7 @@ function fail(err: unknown): { ok: false; code: string; message: string } {
 }
 
 const SlugSchema = z.string().min(6).max(6);
-const TaskActionSchema = z.object({ slug: SlugSchema, taskId: z.string().uuid() });
+const TaskActionSchema = z.object({ slug: SlugSchema, taskId: z.uuid() });
 
 async function sessionFor(slug: string) {
   const session = await readSessionCookie(slug);
@@ -281,7 +281,7 @@ export async function releaseOwnTagAction(input: { slug: string; code: string })
 // Storno und Mitglied entfernen (Daten bleiben erhalten, siehe lib/api/void.ts)
 // ---------------------------------------------------------------------------
 
-const VoidSchema = z.object({ slug: SlugSchema, eventId: z.string().uuid() });
+const VoidSchema = z.object({ slug: SlugSchema, eventId: z.uuid() });
 
 export async function voidEventAction(input: { slug: string; eventId: string }): Promise<ActionResult> {
   try {
@@ -294,7 +294,7 @@ export async function voidEventAction(input: { slug: string; eventId: string }):
   }
 }
 
-const RemoveSchema = z.object({ slug: SlugSchema, memberId: z.string().uuid() });
+const RemoveSchema = z.object({ slug: SlugSchema, memberId: z.uuid() });
 
 export async function removeMemberAction(input: { slug: string; memberId: string }): Promise<ActionResult<{ name: string }>> {
   try {

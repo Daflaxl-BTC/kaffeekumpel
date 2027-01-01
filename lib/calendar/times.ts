@@ -38,7 +38,7 @@ export const CoffeeTimeInputSchema = z.object({
   id: z.string().min(1).max(40).optional(),
   weekdays: WeekdaysSchema,
   start_minute: StartMinuteSchema,
-  created_at: z.string().datetime({ offset: true }).optional(),
+  created_at: z.iso.datetime({ offset: true }).optional(),
 });
 
 export const CoffeeTimesInputSchema = z.object({

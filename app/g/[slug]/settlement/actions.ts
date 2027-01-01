@@ -8,7 +8,7 @@ import { ApiError, publicErrorMessage } from "@/lib/api/http";
 
 const FinalizeSchema = z.object({
   slug: z.string().min(6).max(6),
-  holderId: z.string().uuid().nullable(),
+  holderId: z.uuid().nullable(),
 });
 
 export async function finalizeSettlement(formData: FormData) {
@@ -39,7 +39,7 @@ export async function finalizeSettlement(formData: FormData) {
 
 const MarkPaidSchema = z.object({
   slug: z.string().min(6).max(6),
-  debtId: z.string().uuid(),
+  debtId: z.uuid(),
 });
 
 /** Offene Überweisung abhaken: als zahlende Person ("habe überwiesen") oder als empfangende ("habe erhalten"). */
